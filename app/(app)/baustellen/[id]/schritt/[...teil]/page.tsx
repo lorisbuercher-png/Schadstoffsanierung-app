@@ -1,0 +1,300 @@
+"use client";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+import {
+  ausbildungGueltig, checklisteOk, datumText, geraeteProbleme, instruiert, instruktionsCode, maengelAusCheckliste, sanierungEndeSperren,
+  schrittById, schrittErledigt, tagVon, teamIds, uhrzeit, type LuftbilanzWerte, type Schritt,
+} from "../../../../../lib/v2/ablauf";
+import { CHECKLISTEN, type ChecklistenCode } from "../../../../../lib/v2/checklisten";
+import { dateiSpeichern } from "../../../../../lib/v2/dateien";
+import { baustelleAendern, useDaten } from "../../../../../lib/v2/store";
+import type { Baustelle, Checkliste, DateiRef, Stammdaten } from "../../../../../lib/v2/typen";
+import ChecklisteEditor from "../../../../../components/v2/Checkliste";
+import { DateiFeld, DateiLink, DateiListe } from "../../../../../components/v2/Dateien";
+import LuftbilanzRechner from "../../../../../components/v2/Luftbilanz";
+import Unterschrift, { type UnterschriftRef } from "../../../../../components/v2/Unterschrift";
+import { useJetzt } from "../../../../../components/v2/hooks";
+
+type Ctx = { b: Baustelle; stamm: Stammdaten; name: string; admin: boolean; zurueck: () => void };
+
+export default function SchrittPage() {
+  const { id, teil } = useParams<{ id: string; teil: string[] }>();
+  const { baustellen, stamm, benutzer } = useDaten();
+  const router = useRouter();
+  const jetzt = useJetzt();
+  const b = baustellen.find((x) => x.id === id);
+  if (!b || !benutzer) return <main className="seite"><Link className="zurueck" href="/">‹ Baustellen</Link><h1>Nicht gefunden</h1></main>;
+  const ctx: Ctx = { b, stamm, name: benutzer.name, admin: benutzer.rolle === "admin", zurueck: () => router.push(`/baustellen/${b.id}`) };
+  const [art, mid] = teil;
+  const s = schrittById(art);
+  let titel = s?.titel || "", inhalt: React.ReactNode = null;
+  const heute = tagVon(jetzt);
+
+  if (art === "tagescheck") {
+    titel = `Tagescheck ${datumText(heute)}`;
+    inhalt = <CL ctx={ctx} code="TC" wert={b.tage[heute]?.tagescheck} speichern={(x, cl) => { x.tage[heute] = { ...x.tage[heute], tagescheck: cl }; }} />;
+  } else if (art === "psa" && mid) {
+    titel = `PSA-Kontrolle ${stamm.mitarbeiter[mid]?.name || ""}`;
+    inhalt = <CL ctx={ctx} code="PSA" wert={b.psa[heute]?.[mid]} quelle={`PSA ${stamm.mitarbeiter[mid]?.name}`} speichern={(x, cl) => { x.psa[heute] = { ...x.psa[heute], [mid]: cl }; }} />;
+  } else if (art === "instruktion" && mid) {
+    const code = instruktionsCode(stamm, mid);
+    titel = `${CHECKLISTEN[code].name} · ${stamm.mitarbeiter[mid]?.name}`;
+    inhalt = <CL ctx={ctx} code={code} wert={b.instruktionen[mid]?.checkliste} nameLabel="Instruiert durch" weiter={`/baustellen/${b.id}/schritt/unterschrift/${mid}`} speichern={(x, cl) => { x.instruktionen[mid] = { ...x.instruktionen[mid], checkliste: cl }; }} />;
+  } else if (art === "unterschrift" && mid) {
+    titel = `Bestätigung ${stamm.mitarbeiter[mid]?.name || ""}`;
+    inhalt = <MitarbeiterUnterschrift ctx={ctx} mid={mid} />;
+  } else if (s) {
+    inhalt = <SchrittInhalt ctx={ctx} s={s} />;
+  }
+  return (
+    <main className="seite schmal">
+      <Link className="zurueck" href={`/baustellen/${b.id}`}>‹ {b.name}</Link>
+      <h1>{titel || "Unbekannter Schritt"}</h1>
+      {s && <p className="sub">{s.hilfe}</p>}
+      <div style={{ marginTop: 12 }}>{inhalt}</div>
+    </main>
+  );
+}
+
+/** Checkliste speichern: Mängel aus Nein-Antworten anlegen, Protokolleintrag schreiben */
+function CL({ ctx, code, wert, speichern, nameLabel, zeichnen, quelle, weiter }: { ctx: Ctx; code: ChecklistenCode; wert?: Checkliste; speichern: (b: Baustelle, cl: Checkliste) => void; nameLabel?: string; zeichnen?: boolean; quelle?: string; weiter?: string }) {
+  const router = useRouter();
+  return (
+    <ChecklisteEditor code={code} wert={wert} baustelleId={ctx.b.id} standardName={ctx.name} nameLabel={nameLabel} zeichnen={zeichnen} onSpeichern={(cl, korrektur) => {
+      const neu = maengelAusCheckliste(cl, code, ctx.name, Date.now(), quelle);
+      const fertig = { ...cl, mk: { ...cl.mk, ...Object.fromEntries(neu.map((n) => [n.key, true as const])) } };
+      const vorher = wert?.unterschrift ? ` (ersetzt Unterschrift ${wert.unterschrift.name}, ${datumText(tagVon(wert.unterschrift.zeit))} ${uhrzeit(wert.unterschrift.zeit)})` : "";
+      baustelleAendern(ctx.b.id, `${CHECKLISTEN[code].name} ${korrektur ? "korrigiert und neu " : ""}unterschrieben von ${cl.unterschrift!.name}${vorher}${neu.length ? ` – ${neu.length} Mängel erfasst` : ""}`, (x) => {
+        speichern(x, fertig);
+        neu.forEach((n) => { x.maengel[crypto.randomUUID()] = n.mangel; });
+      });
+      if (weiter && checklisteOk(fertig, code)) router.push(weiter); else ctx.zurueck();
+    }} />
+  );
+}
+
+function SchrittInhalt({ ctx, s }: { ctx: Ctx; s: Schritt }) {
+  const { b, stamm, name, admin } = ctx;
+  const jetzt = useJetzt(), heute = tagVon(jetzt), d = b.schritte[s.id] || {};
+  const erledigt = d.erledigt;
+  const signatur = erledigt ? <p className="okt">Erledigt: {erledigt.name}, {datumText(tagVon(erledigt.zeit))} {uhrzeit(erledigt.zeit)}</p> : null;
+  const setzeSchritt = (text: string, f: (x: Baustelle) => void) => baustelleAendern(b.id, text, f);
+
+  switch (s.art) {
+    case "checkliste":
+      return <CL ctx={ctx} code={s.code!} wert={b.checklisten[s.code!]} zeichnen={s.code === "AS3"} nameLabel={s.code === "AS3" ? "Fachbauleitung (Name)" : undefined} speichern={(x, cl) => { x.checklisten[s.code!] = cl; }} />;
+
+    case "datei":
+      return (
+        <section className="karte">
+          <DateiListe dateien={d.dateien} />
+          {!d.dateien?.length && <p className="mut">Noch keine Datei abgelegt.</p>}
+          <div style={{ marginTop: 12 }}><DateiFeld baustelleId={b.id} label="PDF oder Foto hochladen" onNeu={(r) => setzeSchritt(`${s.titel}: ${r.name} abgelegt`, (x) => { x.schritte[s.id] = { ...x.schritte[s.id], dateien: [...(x.schritte[s.id]?.dateien || []), r], erledigt: { name, zeit: Date.now() } }; })} /></div>
+        </section>
+      );
+
+    case "luftbilanz":
+      return <>
+        {signatur}
+        <LuftbilanzRechner start={d.werte as LuftbilanzWerte} zonenplan={<><DateiListe dateien={b.schritte.zonenplan?.dateien} /><Link className="lnk" href={`/baustellen/${b.id}/schritt/zonenplan`}>Zonenplan ablegen</Link></>} onSpeichern={(w) => {
+          setzeSchritt("Luftbilanz gerechnet und abgeschlossen", (x) => { x.schritte.luftbilanz = { werte: w as Record<string, unknown>, erledigt: { name, zeit: Date.now() } }; });
+          ctx.zurueck();
+        }} />
+      </>;
+
+    case "suva": return <Suva ctx={ctx} />;
+
+    case "team": {
+      const t = b.team;
+      return (
+        <section className="karte">
+          {!admin && <p className="warn">Das Team teilt die Projektleitung zu.</p>}
+          {Object.values(stamm.mitarbeiter).filter((m) => m.aktiv).map((m) => {
+            const gueltig = ausbildungGueltig(stamm, m.id, heute);
+            return (
+              <label className="zeile" key={m.id} style={{ cursor: admin ? "pointer" : "default" }}>
+                <input className="box" type="checkbox" disabled={!admin} checked={Boolean(t[m.id])} onChange={(e) => setzeSchritt(`${m.name} ${e.target.checked ? "ins Team aufgenommen" : "aus dem Team entfernt"}`, (x) => { if (e.target.checked) x.team[m.id] = true; else delete x.team[m.id]; })} />
+                <div><b>{m.name}</b><small>{m.rolle}{m.neu ? " · neu, braucht Erstinstruktion AS7" : ""} · <span className={gueltig ? "" : "warn"}>Ausbildung {m.ausbildungBis ? `bis ${datumText(m.ausbildungBis)}` : "nicht erfasst"}</span>{!m.vorsorge ? " · Vorsorge nicht gemeldet" : ""}</small></div>
+              </label>
+            );
+          })}
+          {schrittErledigt(b, stamm, s, heute) ? <p className="okt">Team vollständig.</p> : <p className="mut">Mindestens ein Vorarbeiter und ein weiterer Mitarbeiter, alle mit gültiger Ausbildung.</p>}
+        </section>
+      );
+    }
+
+    case "instruktion":
+      return (
+        <section className="karte">
+          <p className="sub">Der Vorarbeiter führt die Instruktion durch (AS5, bei neuen Mitarbeitenden AS7). Danach unterschreibt der Mitarbeiter direkt auf diesem Gerät.</p>
+          {teamIds(b).map((mid) => {
+            const i = b.instruktionen[mid], code = instruktionsCode(stamm, mid), clOk = checklisteOk(i?.checkliste, code), ok = instruiert(b, stamm, mid);
+            return (
+              <div className="zeile" key={mid}>
+                <span className={`ic ${ok ? "d" : "n"}`}>{ok ? "✓" : ""}</span>
+                <div><b>{stamm.mitarbeiter[mid]?.name}</b><small>{code} · {ok ? `unterschrieben am ${datumText(tagVon(i!.mitarbeiterUnterschrift!.zeit))}` : clOk ? "Instruktion erledigt, Unterschrift fehlt" : "noch nicht instruiert"}</small></div>
+                <div className="row">
+                  {!clOk && <Link className="btn p" href={`/baustellen/${b.id}/schritt/instruktion/${mid}`}>Instruieren</Link>}
+                  {clOk && !ok && <Link className="btn p" href={`/baustellen/${b.id}/schritt/unterschrift/${mid}`}>Unterschrift</Link>}
+                  {ok && <Link className="btn" href={`/baustellen/${b.id}/schritt/instruktion/${mid}`}>Ansehen</Link>}
+                </div>
+              </div>
+            );
+          })}
+          {!teamIds(b).length && <p className="mut">Zuerst das Team zuteilen.</p>}
+        </section>
+      );
+
+    case "geraete": {
+      const p = geraeteProbleme(b, stamm, heute);
+      return (
+        <section className="karte">
+          {Object.values(stamm.geraete).map((g) => {
+            const abgelaufen = !g.revisionBis || g.revisionBis < heute;
+            return (
+              <label className="zeile" key={g.id} style={{ cursor: "pointer" }}>
+                <input className="box" type="checkbox" checked={Boolean(b.geraete[g.id])} onChange={(e) => setzeSchritt(`${g.name} ${g.nr} ${e.target.checked ? "zugeteilt" : "entfernt"}`, (x) => { if (e.target.checked) x.geraete[g.id] = true; else delete x.geraete[g.id]; })} />
+                <div><b>{g.name} {g.nr}</b><small>{g.typ}{g.leistung ? ` · ${g.leistung} m³/h` : ""} · <span className={abgelaufen ? "warn" : ""}>Revision {g.revisionBis ? `bis ${datumText(g.revisionBis)}` : "nicht erfasst"}</span></small></div>
+              </label>
+            );
+          })}
+          {!Object.keys(stamm.geraete).length && <p className="mut">Noch keine Geräte in den Stammdaten.</p>}
+          {p.length ? <ul className="warn">{p.map((x) => <li key={x}>{x}</li>)}</ul> : <p className="okt">Geräte vollständig und geprüft.</p>}
+        </section>
+      );
+    }
+
+    case "bestaetigung": return <Bestaetigung ctx={ctx} s={s} />;
+
+    case "ende": {
+      const r = sanierungEndeSperren(b, jetzt);
+      return (
+        <section className="karte">
+          {signatur}
+          {r.length ? <ul className="warn">{r.map((x) => <li key={x}>{x}</li>)}</ul> : <p className="okt">Alle Tage abgeschlossen, keine offenen Mängel.</p>}
+          {!erledigt && <button className="btn p" disabled={r.length > 0} onClick={() => { setzeSchritt("Sanierung beendet", (x) => { x.schritte.ende = { erledigt: { name, zeit: Date.now() } }; }); ctx.zurueck(); }}>Sanierung beenden</button>}
+        </section>
+      );
+    }
+
+    case "freimessung": return <Freimessung ctx={ctx} />;
+    case "belege": return <Belege ctx={ctx} />;
+    default: return <p className="mut">Dieser Schritt wird auf der Baustellenseite unter «Heute» erledigt.</p>;
+  }
+}
+
+function Suva({ ctx }: { ctx: Ctx }) {
+  const { b, name } = ctx, d = b.schritte.suva;
+  const [datum, setDatum] = useState(String(d?.werte?.datum || "")), [ref, setRef] = useState(String(d?.werte?.referenz || ""));
+  const tage = datum && b.start ? Math.round((Date.parse(b.start) - Date.parse(datum)) / 86400000) : null;
+  return (
+    <section className="karte stack">
+      {d?.erledigt && <p className="okt">Erfasst von {d.erledigt.name}, {datumText(tagVon(d.erledigt.zeit))}</p>}
+      <div className="felder">
+        <label className="feld">Gemeldet am<input type="date" value={datum} onChange={(e) => setDatum(e.target.value)} /></label>
+        <label className="feld">Referenz / Meldungsnummer<input type="text" value={ref} onChange={(e) => setRef(e.target.value)} /></label>
+      </div>
+      {tage !== null && <p className="mut">{tage} Tage vor Arbeitsbeginn ({datumText(b.start)}). Meldefrist der Suva beachten.</p>}
+      <div className="row"><DateiListe dateien={d?.dateien} /><DateiFeld baustelleId={b.id} label="Kopie der Meldung" onNeu={(r) => baustelleAendern(b.id, `Suva-Meldung: ${r.name} abgelegt`, (x) => { x.schritte.suva = { ...x.schritte.suva, dateien: [...(x.schritte.suva?.dateien || []), r] }; })} /></div>
+      <button className="btn p" disabled={!datum} onClick={() => { baustelleAendern(b.id, `Suva-Meldung vom ${datumText(datum)} erfasst`, (x) => { x.schritte.suva = { ...x.schritte.suva, werte: { datum, referenz: ref }, erledigt: { name, zeit: Date.now() } }; }); ctx.zurueck(); }}>Speichern</button>
+    </section>
+  );
+}
+
+function Bestaetigung({ ctx, s }: { ctx: Ctx; s: Schritt }) {
+  const { b, name } = ctx, d = b.schritte[s.id] || {};
+  const [n, setN] = useState(name);
+  return (
+    <section className="karte stack">
+      {d.erledigt && <p className="okt">Bestätigt von {d.erledigt.name}, {datumText(tagVon(d.erledigt.zeit))} {uhrzeit(d.erledigt.zeit)}</p>}
+      <div className="row"><DateiListe dateien={d.dateien} /><DateiFeld baustelleId={b.id} kamera label="Foto als Nachweis" accept="image/*" onNeu={(r) => baustelleAendern(b.id, `${s.titel}: Foto abgelegt`, (x) => { x.schritte[s.id] = { ...x.schritte[s.id], dateien: [...(x.schritte[s.id]?.dateien || []), r] }; })} /></div>
+      {!d.erledigt && <>
+        <label className="feld">Bestätigt von<input type="text" value={n} onChange={(e) => setN(e.target.value)} /></label>
+        <button className="btn p" disabled={!n.trim()} onClick={() => { baustelleAendern(b.id, `${s.titel} – bestätigt von ${n.trim()}`, (x) => { x.schritte[s.id] = { ...x.schritte[s.id], erledigt: { name: n.trim(), zeit: Date.now() } }; }); ctx.zurueck(); }}>Bestätigen</button>
+      </>}
+    </section>
+  );
+}
+
+function Freimessung({ ctx }: { ctx: Ctx }) {
+  const { b, name } = ctx, d = b.schritte.freimessung || {};
+  const [wert, setWert] = useState(String(d.werte?.resultat || ""));
+  const speichern = (konform: boolean) => {
+    baustelleAendern(b.id, `Zonenfreimessung ${konform ? "konform" : "NICHT konform"} (${wert} LAF/m³)`, (x) => {
+      x.schritte.freimessung = { ...x.schritte.freimessung, werte: { resultat: wert, konform }, erledigt: { name, zeit: Date.now() } };
+      if (!konform) {
+        x.maengel[crypto.randomUUID()] = { text: `Freimessung nicht konform (${wert} LAF/m³): Nachreinigung und Nachmessung`, quelle: "Freimessung", kritisch: false, offen: true, erfasst: { name, zeit: Date.now() } };
+        delete x.checklisten.AS10; delete x.checklisten.AS3;
+      }
+    });
+    ctx.zurueck();
+  };
+  return (
+    <section className="karte stack">
+      {d.erledigt && <p className={d.werte?.konform ? "okt" : "warn"}>{d.werte?.konform ? "Konform" : "Nicht konform"} – {d.erledigt.name}, {datumText(tagVon(d.erledigt.zeit))}</p>}
+      <label className="feld">Resultat Labor (LAF/m³)<input type="text" inputMode="decimal" value={wert} onChange={(e) => setWert(e.target.value)} /></label>
+      <div className="row"><DateiListe dateien={d.dateien} /><DateiFeld baustelleId={b.id} label="Laborbericht" onNeu={(r) => baustelleAendern(b.id, `Laborbericht ${r.name} abgelegt`, (x) => { x.schritte.freimessung = { ...x.schritte.freimessung, dateien: [...(x.schritte.freimessung?.dateien || []), r] }; })} /></div>
+      <div className="row">
+        <button className="btn p" disabled={!wert || !d.dateien?.length} onClick={() => speichern(true)}>Zone konform – Rückbau frei</button>
+        <button className="btn rot" disabled={!wert} onClick={() => speichern(false)}>Nicht konform</button>
+      </div>
+      <p className="mut">«Nicht konform» setzt die Kontrollen AS10 und AS3 zurück und erfasst einen Mangel.</p>
+    </section>
+  );
+}
+
+function Belege({ ctx }: { ctx: Ctx }) {
+  const { b, name } = ctx, d = b.schritte.belege;
+  const [f, setF] = useState(() => ({ nr: "", kg: "", art: "Asbesthaltige Abfälle", datum: tagVon(Date.now()) }));
+  const [datei, setDatei] = useState<DateiRef | undefined>();
+  const liste = Object.entries(b.belege).sort((x, y) => x[1].datum.localeCompare(y[1].datum));
+  const total = liste.reduce((s, [, x]) => s + x.kg, 0);
+  return (
+    <section className="karte stack">
+      {d?.erledigt && <p className="okt">Vollständig bestätigt von {d.erledigt.name}, {datumText(tagVon(d.erledigt.zeit))}</p>}
+      <div className="scroll"><table className="tab"><thead><tr><th>Datum</th><th>Begleitschein</th><th>Art</th><th style={{ textAlign: "right" }}>kg</th><th>Beleg</th></tr></thead>
+        <tbody>{liste.map(([id, x]) => <tr key={id}><td>{datumText(x.datum)}</td><td>{x.nr}</td><td>{x.art}</td><td style={{ textAlign: "right" }}>{x.kg}</td><td>{x.datei && <DateiLink r={x.datei} />}</td></tr>)}
+          <tr><td colSpan={3}><b>Total</b></td><td style={{ textAlign: "right" }}><b>{total}</b></td><td /></tr></tbody></table></div>
+      <div className="felder">
+        <label className="feld">Begleitschein-Nr.<input type="text" value={f.nr} onChange={(e) => setF({ ...f, nr: e.target.value })} /></label>
+        <label className="feld">Menge (kg)<input type="number" inputMode="decimal" value={f.kg} onChange={(e) => setF({ ...f, kg: e.target.value })} /></label>
+        <label className="feld">Art<input type="text" value={f.art} onChange={(e) => setF({ ...f, art: e.target.value })} /></label>
+        <label className="feld">Datum<input type="date" value={f.datum} onChange={(e) => setF({ ...f, datum: e.target.value })} /></label>
+      </div>
+      <div className="row">{datei ? <DateiLink r={datei} /> : <DateiFeld baustelleId={b.id} kamera label="Foto/PDF Begleitschein" onNeu={setDatei} />}
+        <button className="btn dk" disabled={!f.nr.trim()} onClick={() => { baustelleAendern(b.id, `Entsorgungsbeleg ${f.nr} (${f.kg} kg) erfasst`, (x) => { x.belege[crypto.randomUUID()] = { nr: f.nr.trim(), kg: Number(f.kg) || 0, art: f.art, datum: f.datum, ...(datei ? { datei } : {}) }; }); setF({ ...f, nr: "", kg: "" }); setDatei(undefined); }}>Beleg hinzufügen</button></div>
+      {!d?.erledigt && <button className="btn p" disabled={!liste.length} onClick={() => { baustelleAendern(b.id, "Entsorgungsbelege als vollständig bestätigt", (x) => { x.schritte.belege = { erledigt: { name, zeit: Date.now() } }; }); ctx.zurueck(); }}>Alle Belege sind erfasst</button>}
+    </section>
+  );
+}
+
+function MitarbeiterUnterschrift({ ctx, mid }: { ctx: Ctx; mid: string }) {
+  const { b, stamm } = ctx, m = stamm.mitarbeiter[mid], i = b.instruktionen[mid];
+  const pad = useRef<UnterschriftRef>(null);
+  const [ok, setOk] = useState(false), [fehler, setFehler] = useState("");
+  if (!checklisteOk(i?.checkliste, instruktionsCode(stamm, mid))) return <p className="warn">Zuerst die Instruktion durchführen und unterschreiben.</p>;
+  if (i?.mitarbeiterUnterschrift) return <section className="karte"><p className="okt">{m?.name} hat am {datumText(tagVon(i.mitarbeiterUnterschrift.zeit))} um {uhrzeit(i.mitarbeiterUnterschrift.zeit)} unterschrieben.</p>{i.mitarbeiterUnterschrift.bild && <DateiLink r={i.mitarbeiterUnterschrift.bild} gross />}</section>;
+  return (
+    <section className="karte stack">
+      <p>{m?.name}, du wurdest von {i!.checkliste!.unterschrift!.name} instruiert. Die wichtigsten Regeln:</p>
+      <ul>
+        <li>Die Maske in der Zone nie ausziehen.</li><li>Beim Verlassen zuerst mit Maske duschen, dann Maske abnehmen.</li>
+        <li>Bei Alarm Arbeit einstellen und zur Schleuse.</li><li>Bei Übelkeit oder Atemproblemen sofort raus.</li>
+        <li>Höchstens 3 Stunden am Stück und 7 Stunden pro Tag mit Maske.</li>
+      </ul>
+      {m?.sprache && <p className="mut">Sprache: {m.sprache}. Die Instruktion muss in einer Sprache erfolgen, die {m.name} versteht.</p>}
+      <label className="row"><input className="box" type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> Ich habe die Instruktion verstanden und halte mich daran.</label>
+      <Unterschrift ref={pad} label={`Unterschrift ${m?.name}`} />
+      {fehler && <p className="warn">{fehler}</p>}
+      <button className="btn p" onClick={async () => {
+        if (!ok) return setFehler("Bitte bestätigen.");
+        if (pad.current?.leer()) return setFehler("Bitte unterschreiben.");
+        const blob = await pad.current!.alsBlob();
+        const bild = blob ? await dateiSpeichern(blob, b.id, `unterschrift-${mid}.png`) : undefined;
+        baustelleAendern(b.id, `Instruktion von ${m?.name} unterschrieben`, (x) => { x.instruktionen[mid] = { ...x.instruktionen[mid], mitarbeiterUnterschrift: { name: m?.name || mid, zeit: Date.now(), ...(bild ? { bild } : {}) } }; });
+        ctx.zurueck();
+      }}>Unterschreiben</button>
+    </section>
+  );
+}
