@@ -110,7 +110,15 @@ function PhaseKarte({ b, stamm, heute, i, p, admin }: { b: Baustelle; stamm: Sta
 function status(b: Baustelle, id: string, ok: boolean) {
   const d = b.schritte[id];
   if (id === "betrieb") return `${Object.values(b.tage).filter((t) => t.abschluss).length} abgeschlossene Arbeitstage`;
-  if (d?.dateien?.length) return d.dateien.map((x) => x.name).join(", ");
+  if (id === "zonenplan" && d?.werte?.plan && d.erledigt) {
+    const mit3D = d.dateien?.some((x) => x.name.includes("_3D_"));
+    return `Gezeichnet · gespeichert von ${d.erledigt.name}, ${datumText(tagVon(d.erledigt.zeit))} ${uhrzeit(d.erledigt.zeit)}${mit3D ? " · mit 3D" : ""}`;
+  }
+  if (id === "sanierungsplan" && d?.werte?.sanplanSigniert) {
+    const sp = d.werte.sanplanSigniert as { version: number; erstellt?: { name: string; zeit: number } };
+    return `Version ${sp.version} · ${sp.erstellt?.name}, ${sp.erstellt ? datumText(tagVon(sp.erstellt.zeit)) : ""}`;
+  }
+  if (d?.dateien?.length) return d.dateien.length === 1 ? d.dateien[0].name : `${d.dateien.length} Dateien · zuletzt ${d.dateien.at(-1)!.name}`;
   if (d?.erledigt) return `${d.erledigt.name}, ${datumText(tagVon(d.erledigt.zeit))}`;
   const cl = b.checklisten[id as keyof typeof b.checklisten];
   if (cl?.unterschrift) return ok ? `${cl.unterschrift.name}, ${datumText(tagVon(cl.unterschrift.zeit))}` : "Nein-Punkte offen – Mängel beheben und neu unterschreiben";
