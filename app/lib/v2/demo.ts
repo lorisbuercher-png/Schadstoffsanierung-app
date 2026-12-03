@@ -35,6 +35,7 @@ export function demoDaten(jetzt: number): { stamm: Stammdaten; baustellen: Baust
     diagnose: pdf("Diagnosebericht_Seestrasse.pdf"), sanierungsplan: pdf("Sanierungsplan_Seestrasse.pdf"), zonenplan: pdf("Zonenplan_EG_OG.pdf"),
     luftbilanz: { erledigt: sig("Loris Bürcher", vor(60 * 24 * 20)), werte: { raeume: [{ name: "Wohnung EG", l: 10, b: 6, h: 2.5 }, { name: "Vorraum zu Schleusen", l: 2, b: 2, h: 2.5 }], personenschleuse: "4", materialschleuse: true, leckFaktor: 3, uhgLeistung: 5000, uhgAnsatz: 0.7 } },
     suva: { erledigt: sig("Loris Bürcher", vor(60 * 24 * 24)), werte: { datum: tag(-24), referenz: "Beispiel-Meldung 118734" } },
+    uebergabe: { erledigt: sig("Loris Bürcher", vor(60 * 24 * 7)), werte: { notiz: "Schlüssel beim Hauswart (Herr Keller). Mulde wird am Montag geliefert." } },
     zone: { erledigt: sig("Marko Ilić", vor(60 * 24 * 5)) }, rauchtest: { erledigt: sig("Marko Ilić", vor(60 * 24 * 5)) },
   };
   (["AS1", "AS8", "AS6"] as const).forEach((c) => (a.checklisten[c] = voll(c, "Loris Bürcher", vor(60 * 24 * 20))));

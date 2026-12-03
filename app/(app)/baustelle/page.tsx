@@ -11,6 +11,7 @@ import type { Baustelle, DateiRef, Stammdaten } from "../../lib/v2/typen";
 import { DateiFeld, DateiListe } from "../../components/v2/Dateien";
 import { useJetzt } from "../../components/v2/hooks";
 import Schleuse from "../../components/v2/Schleuse";
+import Mappe from "../../components/v2/Mappe";
 import Route from "../../components/v2/Route";
 
 function BaustellePageInhalt() {
@@ -30,15 +31,18 @@ function BaustellePageInhalt() {
         <div><h1>{b.name}</h1><p className="meta">{b.nr} · {b.adresse ? `${b.adresse}, ` : ""}{b.ort} · Start {datumText(b.start)}{b.art ? ` · ${b.art}` : ""}</p></div>
         {p >= PHASEN.length ? <span className="chip ok">Abgeschlossen</span>
           : p === PHASE_SANIERUNG ? <span className={`chip ${krit ? "bad" : z.length ? "run" : "ok"}`}>{krit ? "Kritischer Mangel offen" : z.length ? `Sanierung läuft · ${z.length} in der Zone` : "Zone freigegeben"}</span>
+          : benutzer?.rolle !== "admin" && PHASEN[p].ort === "buero" ? <span className="chip">🏢 Wird im Büro vorbereitet</span>
           : <span className="chip run">Nächster Schritt: {n?.titel}</span>}
       </div>
       <Route b={b} stamm={stamm} heute={heute} sel={sel} onSel={setAuswahl} />
       <div className="cols">
         <div className="stack">
+          {benutzer?.rolle !== "admin" && <Mappe b={b} vorarbeiter />}
           {sel === PHASE_SANIERUNG && p === PHASE_SANIERUNG && <Heute b={b} stamm={stamm} jetzt={jetzt} name={benutzer!.name} />}
           <PhaseKarte b={b} stamm={stamm} heute={heute} i={sel} p={p} admin={benutzer?.rolle === "admin"} />
         </div>
         <div className="stack">
+          {benutzer?.rolle === "admin" && <Mappe b={b} vorarbeiter={false} />}
           <Maengel b={b} name={benutzer!.name} />
           <Ordner b={b} stamm={stamm} heute={heute} />
           <NotfallKarte b={b} />
@@ -85,7 +89,7 @@ function PhaseKarte({ b, stamm, heute, i, p, admin }: { b: Baustelle; stamm: Sta
   const ph = PHASEN[i], gesperrt = i > p;
   return (
     <section className="karte">
-      <h2>Phase {i + 1}: {ph.name}</h2>
+      <div className="row" style={{ justifyContent: "space-between" }}><h2>Phase {i + 1}: {ph.name}</h2><span className={`tag ${ph.ort === "buero" ? "g" : "y"}`}>{ph.ort === "buero" ? "🏢 Büro" : "🦺 Baustelle"}</span></div>
       <p className="sub">{ph.ziel}</p>
       {ph.schritte.map((s) => {
         const ok = schrittErledigt(b, stamm, s, heute);

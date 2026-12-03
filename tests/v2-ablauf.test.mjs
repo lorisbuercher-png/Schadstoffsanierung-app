@@ -39,7 +39,7 @@ function freigegeben() {
     if (s.art === 'luftbilanz') b.schritte[s.id] = { erledigt: sig, werte: { volumen: 100, leistung: 1000, anzahl: 1 } };
     if (s.art === 'suva') b.schritte[s.id] = { erledigt: sig, werte: { datum: heute } };
     if (s.art === 'bestaetigung') b.schritte[s.id] = { erledigt: sig };
-    if (s.art === 'schnittstellen' || s.art === 'notfallkonzept') b.schritte[s.id] = { erledigt: sig };
+    if (s.art === 'schnittstellen' || s.art === 'notfallkonzept' || s.art === 'uebergabe') b.schritte[s.id] = { erledigt: sig };
   }
   b.kontakte = Object.fromEntries(A.SCHNITTSTELLEN.filter((r) => r.pflicht).map((r, i) => [`k${i}`, { rolle: r.rolle, name: 'X', telefon: '044 000 00 00' }]));
   b.notfallkonzept = Object.fromEntries(A.NOTFALL_FELDER.map((f) => [f.k, 'x']));

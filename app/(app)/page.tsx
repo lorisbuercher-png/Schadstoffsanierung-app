@@ -45,6 +45,8 @@ export default function Uebersicht() {
               {!fertigB && <MiniRoute phase={p} />}
               <span className="row" style={{ marginTop: 6 }}>
                 {fertigB && <span className="tag ok">✓ Abgeschlossen</span>}
+                {!fertigB && p < 3 && <span className="tag g">🏢 Im Büro in Vorbereitung</span>}
+                {p === 3 && <span className="tag y">🦺 Bereit für die Baustelle</span>}
                 {p === PHASE_SANIERUNG && <span className="tag y">{z.length} in der Zone</span>}
                 {p === PHASE_SANIERUNG && <span className={`tag ${m && m.pa >= 20 ? "ok" : "r"}`}>{m ? `${m.pa} Pa` : "Unterdruck fehlt"}</span>}
                 {om.length > 0 && <span className={`tag ${krit ? "r" : "g"}`}>{om.length} {om.length === 1 ? "Mangel" : "Mängel"}</span>}

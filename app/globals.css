@@ -260,3 +260,12 @@ label.feld { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: 
 .mbalken i { position: absolute; inset: 0 auto 0 0; border-radius: 8px; }
 .mbalken span { position: relative; font-size: 12px; font-weight: 600; padding-left: 8px; line-height: 22px; }
 .bs.fertig { opacity: .85; }
+
+/* Baustellenmappe */
+.mappe { border: 1px solid rgba(52, 199, 89, .35); }
+.mappe.offen { border-color: rgba(255, 204, 0, .6); }
+.mappe-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 10px; }
+.mappe-eintrag { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .85); border: 1px solid var(--line); color: inherit; text-decoration: none; font-size: 15px; }
+.mappe-eintrag span { color: #248a3d; font-weight: 800; width: 16px; }
+.mappe-eintrag.fehlt span { color: var(--mut); } .mappe-eintrag.fehlt b { color: var(--mut); font-weight: 500; }
+.notiz-buero { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 204, 0, .18); }

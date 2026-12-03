@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import {
-  ausbildungGueltig, checklisteOk, NOTFALL_FELDER, SCHNITTSTELLEN, datumText, geraeteProbleme, instruiert, instruktionsCode, maengelAusCheckliste, sanierungEndeSperren,
+  ausbildungGueltig, baustellenMappe, checklisteOk, NOTFALL_FELDER, SCHNITTSTELLEN, datumText, geraeteProbleme, instruiert, instruktionsCode, maengelAusCheckliste, sanierungEndeSperren,
   schrittById, schrittErledigt, tagVon, teamIds, uhrzeit, type LuftbilanzWerte, type Schritt,
 } from "../../../lib/v2/ablauf";
 import { CHECKLISTEN, type ChecklistenCode } from "../../../lib/v2/checklisten";
@@ -154,6 +154,7 @@ function SchrittInhalt({ ctx, s }: { ctx: Ctx; s: Schritt }) {
 
     case "suva": return <Suva ctx={ctx} />;
     case "schnittstellen": return <Schnittstellen ctx={ctx} />;
+    case "uebergabe": return <Uebergabe ctx={ctx} />;
     case "notfallkonzept": return <Notfallkonzept ctx={ctx} />;
 
     case "team": {
@@ -249,6 +250,36 @@ function Suva({ ctx }: { ctx: Ctx }) {
       {tage !== null && <p className="mut">{tage} Tage vor Arbeitsbeginn ({datumText(b.start)}). Meldefrist der Suva beachten.</p>}
       <div className="row"><DateiListe dateien={d?.dateien} /><DateiFeld baustelleId={b.id} label="Kopie der Meldung" onNeu={(r) => baustelleAendern(b.id, `Suva-Meldung: ${r.name} abgelegt`, (x) => { x.schritte.suva = { ...x.schritte.suva, dateien: [...(x.schritte.suva?.dateien || []), r] }; })} /></div>
       <button className="btn p" disabled={!datum} onClick={() => { baustelleAendern(b.id, `Suva-Meldung vom ${datumText(datum)} erfasst`, (x) => { x.schritte.suva = { ...x.schritte.suva, werte: { datum, referenz: ref }, erledigt: { name, zeit: Date.now() } }; }); ctx.zurueck(); }}>Speichern</button>
+    </section>
+  );
+}
+
+/** Büro übergibt die vorbereitete Baustelle an den Vorarbeiter */
+function Uebergabe({ ctx }: { ctx: Ctx }) {
+  const { b, stamm, name, admin } = ctx, d = b.schritte.uebergabe;
+  const heute = tagVon(useJetzt());
+  const [notiz, setNotiz] = useState(String(d?.werte?.notiz || ""));
+  const mappe = baustellenMappe(b);
+  const vorher = [schrittById("team")!, schrittById("geraete")!].filter((x) => !schrittErledigt(b, stamm, x, heute));
+  const offen = [...mappe.filter((x) => !x.ok).map((x) => x.titel), ...vorher.map((x) => x.titel)];
+  const va = teamIds(b).map((m) => stamm.mitarbeiter[m]).find((m) => m?.rolle === "Vorarbeiter");
+  return (
+    <section className="karte stack">
+      {d?.erledigt && <p className="okt">Übergeben von {d.erledigt.name}, {datumText(tagVon(d.erledigt.zeit))} {uhrzeit(d.erledigt.zeit)}</p>}
+      <p className="mut" style={{ margin: 0 }}>Das bekommt {va ? va.name : "der Vorarbeiter"} auf der Baustelle in der Mappe:</p>
+      <div className="mappe-liste">
+        {mappe.map((x) => <div key={x.key} className={`mappe-eintrag ${x.ok ? "" : "fehlt"}`}><span>{x.ok ? "✓" : "○"}</span><b>{x.titel}</b></div>)}
+      </div>
+      <p className="mut" style={{ margin: 0 }}>Auf der Baustelle erledigt der Vorarbeiter danach nur noch: Instruktion, PSA, Zonenaufbau, Rauchtest, Grünes Licht und den täglichen Betrieb.</p>
+      <label className="feld">Notiz an den Vorarbeiter (Schlüssel, Zugang, Besonderheiten)<textarea value={notiz} disabled={!admin} onChange={(e) => setNotiz(e.target.value)} placeholder="z. B. Schlüssel beim Hauswart, Mulde kommt am Montag, Strom im Keller" /></label>
+      {offen.length > 0 && <p className="warn" style={{ margin: 0 }}>Noch offen: {offen.join(", ")}</p>}
+      {!admin && <p className="mut">Die Übergabe macht die Projektleitung.</p>}
+      {admin && <button className="btn p" disabled={offen.length > 0} onClick={() => {
+        baustelleAendern(b.id, `Baustelle an ${va?.name || "den Vorarbeiter"} übergeben${notiz.trim() ? ` – Notiz: ${notiz.trim()}` : ""}`, (x) => {
+          x.schritte.uebergabe = { werte: { notiz: notiz.trim() }, erledigt: { name, zeit: Date.now() } };
+        });
+        ctx.zurueck();
+      }}>{d?.erledigt ? "Erneut übergeben (Notiz aktualisieren)" : "An die Baustelle übergeben"}</button>}
     </section>
   );
 }

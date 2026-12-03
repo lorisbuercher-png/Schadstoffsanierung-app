@@ -68,18 +68,18 @@ export function maengelAusCheckliste(cl: Checkliste, code: ChecklistenCode, name
 }
 
 /* ---------- Phasen ---------- */
-export type SchrittArt = "checkliste" | "datei" | "luftbilanz" | "suva" | "team" | "instruktion" | "bestaetigung" | "geraete" | "betrieb" | "ende" | "freimessung" | "belege" | "schnittstellen" | "notfallkonzept" | "sanierungsplan";
-export type Schritt = { id: string; art: SchrittArt; titel: string; hilfe: string; code?: ChecklistenCode; register?: number; nurBuero?: boolean };
-export type Phase = { name: string; ziel: string; schritte: Schritt[] };
+export type SchrittArt = "checkliste" | "datei" | "luftbilanz" | "suva" | "team" | "instruktion" | "bestaetigung" | "geraete" | "betrieb" | "ende" | "freimessung" | "belege" | "schnittstellen" | "notfallkonzept" | "sanierungsplan" | "uebergabe";
+export type Schritt = { id: string; art: SchrittArt; titel: string; hilfe: string; code?: ChecklistenCode; register?: number; nurBuero?: boolean; ort?: "buero" | "baustelle" };
+export type Phase = { name: string; ziel: string; ort: "buero" | "baustelle"; schritte: Schritt[] };
 
 export const PHASEN: Phase[] = [
-  { name: "Auftrag", ziel: "Abklären, ob der Auftrag sicher und vollständig ist.", schritte: [
+  { name: "Auftrag", ziel: "Im Büro: abklären, ob der Auftrag sicher und vollständig ist.", ort: "buero", schritte: [
     { id: "diagnose", art: "datei", titel: "Diagnosebericht abgelegt", hilfe: "Gutachten als PDF hochladen.", register: 4 },
     { id: "AS1", art: "checkliste", code: "AS1", titel: "Checkliste Auftrag (AS1)", hilfe: "Grundlagen und Schnittstellen klären." },
     { id: "schnittstellen", art: "schnittstellen", titel: "Schnittstellen und Kontakte", hilfe: "Bauherrschaft, Fachbauleitung, Elektriker und alle weiteren Beteiligten mit Telefonnummer.", register: 11 },
     { id: "AS8", art: "checkliste", code: "AS8", titel: "Plausibilität Gutachten (AS8)", hilfe: "Ist das Gutachten vollständig und aktuell?" },
   ] },
-  { name: "Planung", ziel: "Sanierungsplan, Zone und Luftwechsel festlegen, Suva melden.", schritte: [
+  { name: "Planung", ziel: "Im Büro: Sanierungsplan, Zone, Luftwechsel und Notfall festlegen, Suva melden.", ort: "buero", schritte: [
     { id: "sanierungsplan", art: "sanierungsplan", titel: "Sanierungsplan / Arbeitsplan", hilfe: "In der App erstellen (Vorlage 5_2) oder ein fertiges PDF ablegen.", register: 1 },
     { id: "AS6", art: "checkliste", code: "AS6", titel: "Sanierungsplan geprüft (AS6)", hilfe: "Checkliste zum Sanierungsplan." },
     { id: "zonenplan", art: "datei", titel: "Zonenplan abgelegt", hilfe: "Plan mit Zone, Schleusen und UHG.", register: 2 },
@@ -87,27 +87,28 @@ export const PHASEN: Phase[] = [
     { id: "notfallkonzept", art: "notfallkonzept", titel: "Notfallkonzept", hilfe: "Spital, Sammelplatz, Ersthelfer, Flucht- und Rettungswege. Rettungsplan als PDF oder Foto möglich.", register: 11 },
     { id: "suva", art: "suva", titel: "Meldung an die Suva", hilfe: "Datum und Referenz der Meldung." },
   ] },
-  { name: "Team", ziel: "Wer arbeitet in der Zone? Jeder wird vor Ort instruiert und unterschreibt.", schritte: [
+  { name: "Vorbereitung", ziel: "Team und Geräte zuteilen, dann die Baustelle an den Vorarbeiter übergeben.", ort: "buero", schritte: [
     { id: "team", art: "team", titel: "Team zugeteilt", hilfe: "Vorarbeiter und Sanierer mit gültiger Ausbildung.", nurBuero: true },
+    { id: "geraete", art: "geraete", titel: "Geräte zugeteilt, Revision gültig", hilfe: "UHG, Sauger und Messgeräte dieser Baustelle.", nurBuero: true },
+    { id: "uebergabe", art: "uebergabe", titel: "An die Baustelle übergeben", hilfe: "Alle Unterlagen sind bereit. Der Vorarbeiter erhält die Baustellenmappe.", nurBuero: true },
+  ] },
+  { name: "Einrichtung", ziel: "Vor Ort: Team instruieren, Zone aufbauen und mit AS2 freigeben. Ohne Grünes Licht kein Zutritt.", ort: "baustelle", schritte: [
     { id: "instruktion", art: "instruktion", titel: "Alle instruiert (AS5 / AS7)", hilfe: "Instruktion vor Ort, Unterschrift auf dem Gerät.", register: 7 },
     { id: "AS4", art: "checkliste", code: "AS4", titel: "PSA kontrolliert (AS4)", hilfe: "Schutzausrüstung und weitere Gefahren.", register: 6 },
-  ] },
-  { name: "Einrichtung", ziel: "Zone aufbauen und mit AS2 freigeben. Ohne Grünes Licht kein Zutritt.", schritte: [
-    { id: "geraete", art: "geraete", titel: "Geräte zugeteilt, Revision gültig", hilfe: "UHG, Sauger und Messgeräte dieser Baustelle." },
     { id: "zone", art: "bestaetigung", titel: "Zone, Schleusen und UHG aufgebaut", hilfe: "Gemäss Zonenplan, Alarm getestet, Warnschilder und Notfallnummern aufgehängt." },
     { id: "rauchtest", art: "bestaetigung", titel: "Rauch- oder Nebeltest bestanden", hilfe: "Alle Teilzonen durchlüftet, keine toten Ecken." },
     { id: "AS2", art: "checkliste", code: "AS2", titel: "Grünes Licht (AS2)", hilfe: "Freigabe der Zone.", register: 5 },
   ] },
-  { name: "Sanierung", ziel: "Jeden Tag: Tagescheck, Unterdruck, Schleuse, Tagesabschluss.", schritte: [
+  { name: "Sanierung", ziel: "Jeden Tag: Tagescheck, Unterdruck, Schleuse, Tagesabschluss.", ort: "baustelle", schritte: [
     { id: "betrieb", art: "betrieb", titel: "Täglicher Betrieb", hilfe: "Journal AS9 und Druckprotokoll AS11.", register: 8 },
     { id: "ende", art: "ende", titel: "Sanierung beendet", hilfe: "Wenn alle Mängel behoben und alle Tage abgeschlossen sind." },
   ] },
-  { name: "Kontrolle", ziel: "Erst wenn alles sauber ist, wird freigemessen.", schritte: [
+  { name: "Kontrolle", ziel: "Erst wenn alles sauber ist, wird freigemessen.", ort: "baustelle", schritte: [
     { id: "AS10", art: "checkliste", code: "AS10", titel: "Visuelle Kontrolle Sanierer (AS10)", hilfe: "Schlusskontrolle vor der Messung.", register: 9 },
     { id: "AS3", art: "checkliste", code: "AS3", titel: "Kontrolle Fachbauleitung (AS3)", hilfe: "Fachbauleitung unterschreibt vor Ort." },
     { id: "freimessung", art: "freimessung", titel: "Zonenfreimessung", hilfe: "Laborbericht hochladen, Resultat erfassen." },
   ] },
-  { name: "Abschluss", ziel: "Rückbau, Entsorgung und Übergabe der Dokumentation.", schritte: [
+  { name: "Abschluss", ziel: "Rückbau vor Ort, danach Entsorgungsbelege und Dokumentation im Büro.", ort: "baustelle", schritte: [
     { id: "RB", art: "checkliste", code: "RB", titel: "Rückbau kontrolliert", hilfe: "Abschottungen und Installationen entfernt." },
     { id: "belege", art: "belege", titel: "Entsorgungsbelege (VeVA)", hilfe: "Begleitscheine erfassen.", register: 12 },
     { id: "DOK", art: "checkliste", code: "DOK", titel: "Dokumentation übergeben", hilfe: "Ordner und Schlussbericht an Bauherrschaft." },
@@ -220,7 +221,7 @@ export const zoneFreigegeben = (b: Baustelle) => checklisteOk(b.checklisten.AS2,
 
 export function schrittErledigt(b: Baustelle, stamm: Stammdaten, s: Schritt, heute: string): boolean {
   const d = b.schritte[s.id];
-  if ((s.art === "team" || s.art === "instruktion" || s.art === "geraete" || s.art === "schnittstellen" || s.art === "notfallkonzept") && zoneFreigegeben(b)) return true;
+  if ((s.art === "team" || s.art === "instruktion" || s.art === "geraete" || s.art === "schnittstellen" || s.art === "notfallkonzept" || s.art === "uebergabe") && zoneFreigegeben(b)) return true;
   switch (s.art) {
     case "checkliste": return checklisteOk(b.checklisten[s.code!], s.code!);
     case "datei": return Boolean(d?.dateien?.length);
@@ -236,6 +237,7 @@ export function schrittErledigt(b: Baustelle, stamm: Stammdaten, s: Schritt, heu
     case "betrieb": return Boolean(b.schritte.ende?.erledigt);
     case "freimessung": return Boolean(d?.erledigt && d.werte?.konform === true);
     case "belege": return Boolean(d?.erledigt) && Object.keys(b.belege).length > 0;
+    case "uebergabe": return Boolean(d?.erledigt);
     case "schnittstellen": return Boolean(d?.erledigt) && schnittstellenFehlen(b).length === 0;
     case "notfallkonzept": return Boolean(d?.erledigt) && notfallkonzeptFehlt(b).length === 0;
     default: return Boolean(d?.erledigt);
@@ -356,6 +358,23 @@ export function register(b: Baustelle, stamm: Stammdaten, heute: string) {
 export function neueBaustelle(id: string, kopf: Pick<Baustelle, "nr" | "name" | "adresse" | "ort" | "start" | "art"> & Partial<Baustelle>, zeit: number): Baustelle {
   return { team: {}, geraete: {}, schritte: {}, checklisten: {}, instruktionen: {}, tage: {}, psa: {}, zutritte: {}, maengel: {}, belege: {}, verlauf: {}, angelegt: zeit, ...kopf, id };
 }
+/** Was der Vorarbeiter auf der Baustelle als «Mappe» bekommt – und ob es bereit ist */
+export function baustellenMappe(b: Baustelle) {
+  const d = (id: string) => b.schritte[id];
+  const bild = d("zonenplan")?.dateien?.filter((x) => x.typ.startsWith("image/")) || [];
+  return [
+    { key: "diagnose", titel: "Diagnosebericht (Gutachten)", ok: Boolean(d("diagnose")?.dateien?.length) },
+    { key: "sanierungsplan", titel: "Sanierungsplan", ok: Boolean(d("sanierungsplan")?.dateien?.length || d("sanierungsplan")?.werte?.sanplanSigniert) },
+    { key: "zonenplan", titel: "Zonenplan" + (bild.some((x) => x.name.includes("_3D_")) ? " mit 3D-Ansicht" : ""), ok: Boolean(d("zonenplan")?.dateien?.length) },
+    { key: "luftbilanz", titel: "Luftbilanz", ok: Boolean(d("luftbilanz")?.erledigt) },
+    { key: "notfallkonzept", titel: "Notfallkonzept", ok: Boolean(d("notfallkonzept")?.erledigt) },
+    { key: "schnittstellen", titel: "Kontakte (Bauherr, Elektriker, Fachbauleitung …)", ok: Boolean(d("schnittstellen")?.erledigt) },
+    { key: "suva", titel: "Suva-Meldung", ok: Boolean(d("suva")?.erledigt) },
+    { key: "team", titel: "Team und Geräte", ok: Object.keys(b.team).length > 0 && Object.keys(b.geraete).length > 0 },
+  ];
+}
+export const uebergeben = (b: Baustelle) => Boolean(b.schritte.uebergabe?.erledigt) || zoneFreigegeben(b);
+
 /* ---------- Projektakte: Schnittstellen und Notfallkonzept ---------- */
 /** Beteiligte gemäss AS1 «Schnittstellen». Pflicht: mit Name oder Firma und Telefon. */
 export const SCHNITTSTELLEN: { rolle: string; pflicht?: boolean; hilfe?: string }[] = [
