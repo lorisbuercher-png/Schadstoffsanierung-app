@@ -200,3 +200,19 @@ test('Suva-Audit zählt einen laufenden Einsatz nur bis jetzt', () => {
   b.zutritte = { a: { mitarbeiter: 'sa', typ: 'ein', zeit: min(10), name: 'x' } };
   assert.equal(suvaAudit(b, stamm, heute, min(70)).find((x) => x.nr === 47).stand, 'ok');
 });
+
+test('Zonenplan-Auswertung: unplausible Werte werden verworfen, fehlende Masse gemeldet', () => {
+  const Z = load('zonenplan');
+  const a = Z.auswertungPruefen({ raeume: [{ name: 'Zone', laenge: 8.5, breite: '8,5x', hoehe: 3.5, sicher: true }, { name: 'Riese', laenge: 9999, breite: 2, hoehe: 2 }], personenschleuseKammern: 4, materialschleuse: true, klappen: 2, uhg: -1, hinweise: ['x'] });
+  assert.equal(a.raeume[0].breite, null);
+  assert.equal(a.raeume[0].sicher, false, 'unsicher, sobald ein Mass fehlt');
+  assert.equal(a.raeume[1].laenge, null);
+  assert.equal(a.uhg, null);
+  const { werte, gelesen, fehlt } = Z.auswertungUebernehmen({ leckFaktor: 3 }, Z.BEISPIEL_AUSWERTUNG);
+  assert.equal(werte.leckFaktor, 3, 'nicht gelesene Werte bleiben');
+  assert.equal(werte.raeume.length, 2);
+  assert.ok(gelesen.includes('raum0.h') && gelesen.includes('klappen'));
+  assert.deepEqual(fehlt, ['Vorraum zu Schleusen: Höhe']);
+  werte.raeume[1].h = 2; werte.uhgLeistung = 5000;
+  assert.equal(A.luftbilanzRechnen(werte).uhgNoetig, 2, 'Heft-Beispiel mit UHG à 5000');
+});
