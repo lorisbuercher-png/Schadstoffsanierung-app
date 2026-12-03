@@ -21,8 +21,8 @@
   "triggers": { "crons": ["15 2 * * *"] },
   "vars": {
     // Cloudflare Access: Team-Domain (z.B. bb-schadstoffsanierung.cloudflareaccess.com) und Application Audience (AUD)
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": "",
+    "ACCESS_TEAM_DOMAIN": "round-violet-0001.cloudflareaccess.com",
+    "ACCESS_AUD": "2ff1887ca70264a72c3b5977e33d48e61d0a83debda304cfcac9dbf35bff1537",
     "ERLAUBTE_DOMAIN": "bb-schadstoffsanierung.ch",
     "ADMIN_EMAILS": "l.b@bb-schadstoffsanierung.ch,r.b@bb-schadstoffsanierung.ch"
   },
