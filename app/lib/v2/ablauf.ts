@@ -68,7 +68,7 @@ export function maengelAusCheckliste(cl: Checkliste, code: ChecklistenCode, name
 }
 
 /* ---------- Phasen ---------- */
-export type SchrittArt = "checkliste" | "datei" | "luftbilanz" | "suva" | "team" | "instruktion" | "bestaetigung" | "geraete" | "betrieb" | "ende" | "freimessung" | "belege" | "schnittstellen" | "notfallkonzept";
+export type SchrittArt = "checkliste" | "datei" | "luftbilanz" | "suva" | "team" | "instruktion" | "bestaetigung" | "geraete" | "betrieb" | "ende" | "freimessung" | "belege" | "schnittstellen" | "notfallkonzept" | "sanierungsplan";
 export type Schritt = { id: string; art: SchrittArt; titel: string; hilfe: string; code?: ChecklistenCode; register?: number; nurBuero?: boolean };
 export type Phase = { name: string; ziel: string; schritte: Schritt[] };
 
@@ -80,7 +80,7 @@ export const PHASEN: Phase[] = [
     { id: "AS8", art: "checkliste", code: "AS8", titel: "Plausibilität Gutachten (AS8)", hilfe: "Ist das Gutachten vollständig und aktuell?" },
   ] },
   { name: "Planung", ziel: "Sanierungsplan, Zone und Luftwechsel festlegen, Suva melden.", schritte: [
-    { id: "sanierungsplan", art: "datei", titel: "Sanierungsplan / Arbeitsplan abgelegt", hilfe: "Sanierungsplan (Vorlage 5_2) als PDF.", register: 1 },
+    { id: "sanierungsplan", art: "sanierungsplan", titel: "Sanierungsplan / Arbeitsplan", hilfe: "In der App erstellen (Vorlage 5_2) oder ein fertiges PDF ablegen.", register: 1 },
     { id: "AS6", art: "checkliste", code: "AS6", titel: "Sanierungsplan geprüft (AS6)", hilfe: "Checkliste zum Sanierungsplan." },
     { id: "zonenplan", art: "datei", titel: "Zonenplan abgelegt", hilfe: "Plan mit Zone, Schleusen und UHG.", register: 2 },
     { id: "luftbilanz", art: "luftbilanz", titel: "Luftbilanz gerechnet", hilfe: "Mindestens 8-facher Luftwechsel.", register: 3 },
@@ -224,6 +224,7 @@ export function schrittErledigt(b: Baustelle, stamm: Stammdaten, s: Schritt, heu
   switch (s.art) {
     case "checkliste": return checklisteOk(b.checklisten[s.code!], s.code!);
     case "datei": return Boolean(d?.dateien?.length);
+    case "sanierungsplan": return Boolean(d?.dateien?.length || d?.werte?.sanplanSigniert);
     case "luftbilanz": return Boolean(d?.erledigt) && (d?.werte && "raeume" in d.werte ? luftbilanzRechnen(d.werte as LuftbilanzWerte).ok : luftwechsel(d?.werte) >= GRENZEN.luftwechselMin);
     case "suva": return Boolean(d?.erledigt && d.werte?.datum);
     case "team": {
@@ -343,10 +344,12 @@ export function neueBaustelle(id: string, kopf: Pick<Baustelle, "nr" | "name" | 
 export const SCHNITTSTELLEN: { rolle: string; pflicht?: boolean; hilfe?: string }[] = [
   { rolle: "Bauherrschaft", pflicht: true, hilfe: "Auftraggeber, unterzeichnet VeVA-Begleitscheine" },
   { rolle: "Bauleitung / Architekt" },
+  { rolle: "Schadstoff-Gutachten", hilfe: "Wer hat den Diagnosebericht erstellt?" },
   { rolle: "Fachbauleitung Schadstoffe", pflicht: true, hilfe: "Visuelle Kontrolle und Raumluftmessung" },
   { rolle: "Elektriker", pflicht: true, hilfe: "Schaltet den Sanierungsbereich spannungsfrei" },
   { rolle: "Sanitär", hilfe: "Frischwasser und Abwasser" },
   { rolle: "Brandmeldeanlage / Sprinkler", hilfe: "Abschalten oder schützen" },
+  { rolle: "Subunternehmer Sanierung" },
   { rolle: "Gerüstbau" },
   { rolle: "Entsorgung / Mulde" },
   { rolle: "Labor / Raumluftmessung" },

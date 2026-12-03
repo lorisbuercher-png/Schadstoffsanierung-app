@@ -10,6 +10,8 @@ import { suvaAudit } from "../../../lib/v2/suva";
 import type { Baustelle, Stammdaten } from "../../../lib/v2/typen";
 import { ChecklisteAnzeige } from "../../../components/v2/Checkliste";
 import { DateiLink, DateiListe } from "../../../components/v2/Dateien";
+import SanierungsplanDokument from "../../../components/v2/SanierungsplanDokument";
+import type { SanPlan } from "../../../lib/v2/sanierungsplan";
 import LuftbilanzRechner from "../../../components/v2/Luftbilanz";
 import { useJetzt } from "../../../components/v2/hooks";
 
@@ -46,7 +48,7 @@ function OrdnerPageInhalt() {
         {reg.map((r) => <div className="reg" key={r.nr}><span>{r.nr}</span><a href={`#register-${r.nr}`}>{r.titel}</a><em className={r.ok ? "f" : ""}>{r.info || (r.ok ? "vorhanden" : "leer")}</em></div>)}
       </section>
 
-      {sec(1, <>{datei("sanierungsplan")}<ChecklisteAnzeige code="AS6" cl={b.checklisten.AS6} /></>)}
+      {sec(1, <>{b.schritte.sanierungsplan?.werte?.sanplanSigniert ? <SanierungsplanDokument b={b} stamm={stamm} p={b.schritte.sanierungsplan.werte.sanplanSigniert as SanPlan} /> : null}{datei("sanierungsplan")}<ChecklisteAnzeige code="AS6" cl={b.checklisten.AS6} /></>)}
       {sec(2, <>{(() => { const bild = b.schritte.zonenplan?.dateien?.filter((d) => d.typ.startsWith("image/")).at(-1); return bild ? <span className="plan-bild"><DateiLink r={bild} gross /></span> : null; })()}{datei("zonenplan")}</>)}
       {sec(3, b.schritte.luftbilanz?.werte ? <LuftbilanzRechner nurLesen start={b.schritte.luftbilanz.werte as LuftbilanzWerte} /> : <p className="mut">Nicht gerechnet.</p>)}
       {sec(4, <>{datei("diagnose")}<ChecklisteAnzeige code="AS1" cl={b.checklisten.AS1} /><ChecklisteAnzeige code="AS8" cl={b.checklisten.AS8} /></>)}

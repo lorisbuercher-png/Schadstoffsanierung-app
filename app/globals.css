@@ -224,3 +224,12 @@ label.feld { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: 
 .zonen-flaeche svg { display: block; width: 100%; height: min(70vh, 720px); user-select: none; -webkit-user-select: none; }
 @media (max-width: 700px) { .zonen-werkzeuge small { width: 100% !important; } .zonen-flaeche svg { height: 60vh; } }
 .plan-bild img { width: 100%; max-width: 100%; border: 1px solid var(--line); border-radius: 12px; }
+
+/* Sanierungsplan */
+.wahl { display: grid; gap: 6px; padding: 10px 0; border-top: .5px solid var(--line); }
+.wahl .row { gap: 6px; }
+.chipwahl { border: 1px solid var(--line); background: rgba(255, 255, 255, .7); border-radius: 999px; padding: 7px 12px; font-size: 14px; text-align: left; line-height: 1.25; cursor: pointer; }
+.chipwahl.an { background: #1c1c1e; color: #fff; border-color: #1c1c1e; }
+.chipwahl.an::before { content: "✓ "; }
+.chipwahl.notiz { border-style: dashed; color: var(--mut); background: none; }
+.sanplan h3 { margin-top: 22px; } .sanplan h4 { margin: 14px 0 6px; } .sanplan .tab th { font-weight: 600; }

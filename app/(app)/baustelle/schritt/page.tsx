@@ -102,6 +102,29 @@ function SchrittInhalt({ ctx, s }: { ctx: Ctx; s: Schritt }) {
     case "checkliste":
       return <CL ctx={ctx} code={s.code!} wert={b.checklisten[s.code!]} zeichnen={s.code === "AS3"} nameLabel={s.code === "AS3" ? "Fachbauleitung (Name)" : undefined} speichern={(x, cl) => { x.checklisten[s.code!] = cl; }} />;
 
+    case "sanierungsplan": {
+      const sig = d.werte?.sanplanSigniert as { version: number; erstellt?: { name: string; zeit: number } } | undefined;
+      return (
+        <div className="stack">
+          <section className="karte stack">
+            <h2>In der App erstellen</h2>
+            <p className="mut">Nach eurer Vorlage 5_2. Objekt, Team, Kontakte, Zonenplan, Luftbilanz und Notfallkonzept werden übernommen, der Rest wird angeklickt.</p>
+            {sig?.erstellt && <p className="okt">Version {sig.version} unterschrieben von {sig.erstellt.name}, {datumText(tagVon(sig.erstellt.zeit))} {uhrzeit(sig.erstellt.zeit)}</p>}
+            {Boolean(d.werte?.sanplan) && !sig && <p className="warn">Entwurf vorhanden, noch nicht unterschrieben.</p>}
+            <div className="row">
+              <Link className="btn p" href={`/baustelle/sanierungsplan?id=${b.id}`}>{d.werte?.sanplan ? "Sanierungsplan bearbeiten" : "Sanierungsplan erstellen"}</Link>
+              {sig && <Link className="btn" href={`/baustelle/sanierungsplan?id=${b.id}&ansicht=1`}>Vorschau / PDF</Link>}
+            </div>
+          </section>
+          <section className="karte">
+            <h2>Oder fertiges PDF ablegen</h2>
+            <DateiListe dateien={d.dateien} />
+            <div style={{ marginTop: 12 }}><DateiFeld baustelleId={b.id} label="PDF hochladen" onNeu={(r) => setzeSchritt(`${s.titel}: ${r.name} abgelegt`, (x) => { x.schritte[s.id] = { ...x.schritte[s.id], dateien: [...(x.schritte[s.id]?.dateien || []), r], erledigt: { name, zeit: Date.now() } }; })} /></div>
+          </section>
+        </div>
+      );
+    }
+
     case "datei":
       return (
         <section className="karte">

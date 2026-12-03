@@ -35,7 +35,7 @@ function freigegeben() {
   b.geraete = { u1: true };
   for (const s of A.ALLE_SCHRITTE.filter((s) => s.phase < 4)) {
     if (s.art === 'checkliste') b.checklisten[s.code] = voll(s.code);
-    if (s.art === 'datei') b.schritte[s.id] = { dateien: [{ id: 'd', name: 'x.pdf', typ: 'application/pdf', groesse: 1, pfad: 'p' }] };
+    if (s.art === 'datei' || s.art === 'sanierungsplan') b.schritte[s.id] = { dateien: [{ id: 'd', name: 'x.pdf', typ: 'application/pdf', groesse: 1, pfad: 'p' }] };
     if (s.art === 'luftbilanz') b.schritte[s.id] = { erledigt: sig, werte: { volumen: 100, leistung: 1000, anzahl: 1 } };
     if (s.art === 'suva') b.schritte[s.id] = { erledigt: sig, werte: { datum: heute } };
     if (s.art === 'bestaetigung') b.schritte[s.id] = { erledigt: sig };
