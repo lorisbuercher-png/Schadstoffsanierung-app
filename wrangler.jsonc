@@ -1,0 +1,30 @@
+{
+  // B&B Baustellenordner – eigener Worker, getrennt von OSCD
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bb-baustellenordner",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-03",
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "bb-baustellenordner", "database_id": "724f3d12-9f90-4122-a099-3446247d570c" }
+  ],
+  "r2_buckets": [
+    { "binding": "DATEIEN", "bucket_name": "bb-baustellenordner-dateien" }
+  ],
+  // Tägliche Sicherung aller Daten in den Dateispeicher (02:15 UTC)
+  "triggers": { "crons": ["15 2 * * *"] },
+  "vars": {
+    // Cloudflare Access: Team-Domain (z.B. bb-schadstoffsanierung.cloudflareaccess.com) und Application Audience (AUD)
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": "",
+    "ERLAUBTE_DOMAIN": "bb-schadstoffsanierung.ch",
+    "ADMIN_EMAILS": "l.b@bb-schadstoffsanierung.ch,r.b@bb-schadstoffsanierung.ch"
+  },
+  "observability": { "enabled": true }
+}

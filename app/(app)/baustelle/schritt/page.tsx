@@ -1,31 +1,34 @@
 "use client";
+import { Suspense } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import {
   ausbildungGueltig, checklisteOk, datumText, geraeteProbleme, instruiert, instruktionsCode, maengelAusCheckliste, sanierungEndeSperren,
   schrittById, schrittErledigt, tagVon, teamIds, uhrzeit, type LuftbilanzWerte, type Schritt,
-} from "../../../../../lib/v2/ablauf";
-import { CHECKLISTEN, type ChecklistenCode } from "../../../../../lib/v2/checklisten";
-import { dateiSpeichern } from "../../../../../lib/v2/dateien";
-import { baustelleAendern, useDaten } from "../../../../../lib/v2/store";
-import type { Baustelle, Checkliste, DateiRef, Stammdaten } from "../../../../../lib/v2/typen";
-import ChecklisteEditor from "../../../../../components/v2/Checkliste";
-import { DateiFeld, DateiLink, DateiListe } from "../../../../../components/v2/Dateien";
-import LuftbilanzRechner from "../../../../../components/v2/Luftbilanz";
-import Unterschrift, { type UnterschriftRef } from "../../../../../components/v2/Unterschrift";
-import { useJetzt } from "../../../../../components/v2/hooks";
+} from "../../../lib/v2/ablauf";
+import { CHECKLISTEN, type ChecklistenCode } from "../../../lib/v2/checklisten";
+import { dateiSpeichern } from "../../../lib/v2/dateien";
+import { baustelleAendern, useDaten } from "../../../lib/v2/store";
+import type { Baustelle, Checkliste, DateiRef, Stammdaten } from "../../../lib/v2/typen";
+import ChecklisteEditor from "../../../components/v2/Checkliste";
+import { DateiFeld, DateiLink, DateiListe } from "../../../components/v2/Dateien";
+import LuftbilanzRechner from "../../../components/v2/Luftbilanz";
+import Unterschrift, { type UnterschriftRef } from "../../../components/v2/Unterschrift";
+import { useJetzt } from "../../../components/v2/hooks";
 
 type Ctx = { b: Baustelle; stamm: Stammdaten; name: string; admin: boolean; zurueck: () => void };
 
-export default function SchrittPage() {
-  const { id, teil } = useParams<{ id: string; teil: string[] }>();
+function SchrittPageInhalt() {
+  const sp = useSearchParams();
+  const id = sp.get("id") || "";
+  const teil = [sp.get("s") || "", sp.get("w") || ""];
   const { baustellen, stamm, benutzer } = useDaten();
   const router = useRouter();
   const jetzt = useJetzt();
   const b = baustellen.find((x) => x.id === id);
   if (!b || !benutzer) return <main className="seite"><Link className="zurueck" href="/">‹ Baustellen</Link><h1>Nicht gefunden</h1></main>;
-  const ctx: Ctx = { b, stamm, name: benutzer.name, admin: benutzer.rolle === "admin", zurueck: () => router.push(`/baustellen/${b.id}`) };
+  const ctx: Ctx = { b, stamm, name: benutzer.name, admin: benutzer.rolle === "admin", zurueck: () => router.push(`/baustelle?id=${b.id}`) };
   const [art, mid] = teil;
   const s = schrittById(art);
   let titel = s?.titel || "", inhalt: React.ReactNode = null;
@@ -40,7 +43,7 @@ export default function SchrittPage() {
   } else if (art === "instruktion" && mid) {
     const code = instruktionsCode(stamm, mid);
     titel = `${CHECKLISTEN[code].name} · ${stamm.mitarbeiter[mid]?.name}`;
-    inhalt = <CL ctx={ctx} code={code} wert={b.instruktionen[mid]?.checkliste} nameLabel="Instruiert durch" weiter={`/baustellen/${b.id}/schritt/unterschrift/${mid}`} speichern={(x, cl) => { x.instruktionen[mid] = { ...x.instruktionen[mid], checkliste: cl }; }} />;
+    inhalt = <CL ctx={ctx} code={code} wert={b.instruktionen[mid]?.checkliste} nameLabel="Instruiert durch" weiter={`/baustelle/schritt?id=${b.id}&s=unterschrift&w=${mid}`} speichern={(x, cl) => { x.instruktionen[mid] = { ...x.instruktionen[mid], checkliste: cl }; }} />;
   } else if (art === "unterschrift" && mid) {
     titel = `Bestätigung ${stamm.mitarbeiter[mid]?.name || ""}`;
     inhalt = <MitarbeiterUnterschrift ctx={ctx} mid={mid} />;
@@ -49,7 +52,7 @@ export default function SchrittPage() {
   }
   return (
     <main className="seite schmal">
-      <Link className="zurueck" href={`/baustellen/${b.id}`}>‹ {b.name}</Link>
+      <Link className="zurueck" href={`/baustelle?id=${b.id}`}>‹ {b.name}</Link>
       <h1>{titel || "Unbekannter Schritt"}</h1>
       {s && <p className="sub">{s.hilfe}</p>}
       <div style={{ marginTop: 12 }}>{inhalt}</div>
@@ -97,7 +100,7 @@ function SchrittInhalt({ ctx, s }: { ctx: Ctx; s: Schritt }) {
     case "luftbilanz":
       return <>
         {signatur}
-        <LuftbilanzRechner start={d.werte as LuftbilanzWerte} zonenplan={<><DateiListe dateien={b.schritte.zonenplan?.dateien} /><Link className="lnk" href={`/baustellen/${b.id}/schritt/zonenplan`}>Zonenplan ablegen</Link></>} onSpeichern={(w) => {
+        <LuftbilanzRechner start={d.werte as LuftbilanzWerte} zonenplan={<><DateiListe dateien={b.schritte.zonenplan?.dateien} /><Link className="lnk" href={`/baustelle/schritt?id=${b.id}&s=zonenplan`}>Zonenplan ablegen</Link></>} onSpeichern={(w) => {
           setzeSchritt("Luftbilanz gerechnet und abgeschlossen", (x) => { x.schritte.luftbilanz = { werte: w as Record<string, unknown>, erledigt: { name, zeit: Date.now() } }; });
           ctx.zurueck();
         }} />
@@ -135,9 +138,9 @@ function SchrittInhalt({ ctx, s }: { ctx: Ctx; s: Schritt }) {
                 <span className={`ic ${ok ? "d" : "n"}`}>{ok ? "✓" : ""}</span>
                 <div><b>{stamm.mitarbeiter[mid]?.name}</b><small>{code} · {ok ? `unterschrieben am ${datumText(tagVon(i!.mitarbeiterUnterschrift!.zeit))}` : clOk ? "Instruktion erledigt, Unterschrift fehlt" : "noch nicht instruiert"}</small></div>
                 <div className="row">
-                  {!clOk && <Link className="btn p" href={`/baustellen/${b.id}/schritt/instruktion/${mid}`}>Instruieren</Link>}
-                  {clOk && !ok && <Link className="btn p" href={`/baustellen/${b.id}/schritt/unterschrift/${mid}`}>Unterschrift</Link>}
-                  {ok && <Link className="btn" href={`/baustellen/${b.id}/schritt/instruktion/${mid}`}>Ansehen</Link>}
+                  {!clOk && <Link className="btn p" href={`/baustelle/schritt?id=${b.id}&s=instruktion&w=${mid}`}>Instruieren</Link>}
+                  {clOk && !ok && <Link className="btn p" href={`/baustelle/schritt?id=${b.id}&s=unterschrift&w=${mid}`}>Unterschrift</Link>}
+                  {ok && <Link className="btn" href={`/baustelle/schritt?id=${b.id}&s=instruktion&w=${mid}`}>Ansehen</Link>}
                 </div>
               </div>
             );
@@ -297,4 +300,8 @@ function MitarbeiterUnterschrift({ ctx, mid }: { ctx: Ctx; mid: string }) {
       }}>Unterschreiben</button>
     </section>
   );
+}
+
+export default function SchrittPage() {
+  return <Suspense fallback={<main className="seite"><p className="mut">Wird geladen …</p></main>}><SchrittPageInhalt /></Suspense>;
 }

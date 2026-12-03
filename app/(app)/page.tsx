@@ -14,14 +14,14 @@ export default function Uebersicht() {
     <main className="seite">
       <div className="kopf">
         <div><h1>Baustellen</h1><p className="meta">{aktiv.length} aktiv · {liste.filter((x) => x.p === PHASE_SANIERUNG).length} in Sanierung</p></div>
-        {benutzer?.rolle === "admin" && <Link className="btn p" href="/baustellen/neu">+ Neue Baustelle</Link>}
+        {benutzer?.rolle === "admin" && <Link className="btn p" href="/neu">+ Neue Baustelle</Link>}
       </div>
       <div className="karten">
         {aktiv.map(({ b, p }) => {
           const z = inDerZone(b, jetzt), m = letzteMessung(b, jetzt), om = offeneMaengel(b), krit = om.some(([, x]) => x.kritisch);
           const n = naechsterSchritt(b, stamm, heute);
           return (
-            <Link key={b.id} href={`/baustellen/${b.id}`} className="bs">
+            <Link key={b.id} href={`/baustelle?id=${b.id}`} className="bs">
               <small className="mut">{b.nr} · {b.ort}</small>
               <b style={{ fontSize: 19, lineHeight: 1.2 }}>{b.name}</b>
               <span className="mut">Phase {p + 1}: {PHASEN[p].name}{p !== PHASE_SANIERUNG && n ? ` · Nächster Schritt: ${n.titel}` : ""}</span>
@@ -38,7 +38,7 @@ export default function Uebersicht() {
       {!aktiv.length && <p className="sub">Noch keine aktive Baustelle.</p>}
       {fertig.length > 0 && <>
         <h2 style={{ fontSize: 20, marginTop: 36 }}>Abgeschlossen</h2>
-        <ul className="liste" style={{ marginTop: 8 }}>{fertig.map(({ b }) => <li key={b.id}><Link href={`/baustellen/${b.id}`}>{b.nr} · {b.name}, {b.ort}</Link><Link className="lnk" href={`/baustellen/${b.id}/ordner`}>Ordner</Link></li>)}</ul>
+        <ul className="liste" style={{ marginTop: 8 }}>{fertig.map(({ b }) => <li key={b.id}><Link href={`/baustelle?id=${b.id}`}>{b.nr} · {b.name}, {b.ort}</Link><Link className="lnk" href={`/baustelle/ordner?id=${b.id}`}>Ordner</Link></li>)}</ul>
       </>}
     </main>
   );

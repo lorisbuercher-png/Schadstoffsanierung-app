@@ -1,19 +1,19 @@
 "use client";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useState } from "react";
-import { datumText, tagVon, uhrzeit } from "../../../../lib/v2/ablauf";
-import { baustelleAendern, useDaten } from "../../../../lib/v2/store";
-import { suvaAudit } from "../../../../lib/v2/suva";
-import { useJetzt } from "../../../../components/v2/hooks";
-import type { AuditEintrag } from "../../../../lib/v2/typen";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
+import { datumText, tagVon, uhrzeit } from "../../../lib/v2/ablauf";
+import { baustelleAendern, useDaten } from "../../../lib/v2/store";
+import { suvaAudit } from "../../../lib/v2/suva";
+import { useJetzt } from "../../../components/v2/hooks";
+import type { AuditEintrag } from "../../../lib/v2/typen";
 
 const TEXT = { ok: "Erfüllt", fehlt: "Offen", spaeter: "Später fällig", manuell: "Vor Ort bestätigen" } as const;
 const KLASSE = { ok: "ok", fehlt: "r", spaeter: "g", manuell: "y" } as const;
 
 /** Suva-Audit: jeder Prüfpunkt mit dem Nachweis aus der App. Für die Kontrolle durch die Suva vor Ort. */
-export default function SuvaPage() {
-  const { id } = useParams<{ id: string }>();
+function SuvaPageInhalt() {
+  const id = useSearchParams().get("id") || "";
   const { baustellen, stamm, benutzer } = useDaten();
   const [offen, setOffen] = useState<number | null>(null);
   const [notiz, setNotiz] = useState("");
@@ -31,8 +31,8 @@ export default function SuvaPage() {
   return (
     <main className="seite">
       <div className="nicht-drucken row" style={{ justifyContent: "space-between" }}>
-        <Link className="zurueck" href={`/baustellen/${b.id}`}>‹ {b.name}</Link>
-        <div className="row"><Link className="btn" href={`/baustellen/${b.id}/ordner`}>Ganzer Ordner</Link><button className="btn dk" onClick={() => window.print()}>Drucken / PDF</button></div>
+        <Link className="zurueck" href={`/baustelle?id=${b.id}`}>‹ {b.name}</Link>
+        <div className="row"><Link className="btn" href={`/baustelle/ordner?id=${b.id}`}>Ganzer Ordner</Link><button className="btn dk" onClick={() => window.print()}>Drucken / PDF</button></div>
       </div>
       <h1>Suva-Audit · {b.name}</h1>
       <p className="meta">Stand {datumText(heute)} {uhrzeit(jetzt)} · Jeder Punkt zeigt, wo der Nachweis in der App liegt.</p>
@@ -72,4 +72,8 @@ export default function SuvaPage() {
       </div>
     </main>
   );
+}
+
+export default function SuvaPage() {
+  return <Suspense fallback={<main className="seite"><p className="mut">Wird geladen …</p></main>}><SuvaPageInhalt /></Suspense>;
 }

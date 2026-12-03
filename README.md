@@ -29,29 +29,22 @@ Eine Phase öffnet sich erst, wenn die vorherige erledigt ist. Wichtige Regeln (
 
 - **Suva-Audit** pro Baustelle: alle 53 Prüfpunkte mit dem Nachweis aus der App (`app/lib/v2/suva.ts`).
 - **Protokoll**: jede Eingabe mit Zeit und Name; unterschriebene Checklisten lassen sich nur mit neuer Unterschrift korrigieren.
-- **Datenbank**: jede gespeicherte Version liegt unveränderbar in `app_record_history` (Migration 004).
-  Dateien (Fotos, PDFs, Unterschriften) können hochgeladen, aber nicht überschrieben oder gelöscht werden (Migration 005).
-- **Baustellenordner** mit Register 1–12 als Druckansicht / PDF (`/baustellen/<id>/ordner`).
+- **Datenbank**: jede gespeicherte Version liegt unveränderbar in `app_record_history` (`worker/schema.sql`).
+  Dateien (Fotos, PDFs, Unterschriften) können hochgeladen, aber nicht überschrieben werden. Tägliche Sicherung nach R2.
+- **Baustellenordner** mit Register 1–12 als Druckansicht / PDF (`/baustelle/ordner?id=…`).
 
 ## Offline
 
 Eingaben und Fotos werden zuerst auf dem Gerät gespeichert und übertragen, sobald wieder Netz da ist.
 Ändern zwei Geräte gleichzeitig, werden die Stände zusammengeführt (`app/lib/v2/merge.ts`); Einträge gehen nicht verloren.
-Die App muss einmal mit Netz geöffnet worden sein.
 
-## Entwicklung
+## Betrieb
+
+Läuft auf Cloudflare (Worker, D1, R2, Access) – Einrichtung und lokale Entwicklung: `docs/CLOUDFLARE.md`.
 
 ```bash
 npm ci
-npm run dev      # ohne Supabase-Variablen: Demo-Betrieb mit Beispieldaten (nur lokal im Browser)
-npm test         # Ablauf, Luftbilanz, Suva-Audit, Datenbankrechte
-npm run build
+npm run dev        # Oberfläche mit Demo-Daten
+npm test           # Ablauf, Luftbilanz, Suva-Audit
+npm run typecheck  # App und Worker
 ```
-
-## Inbetriebnahme
-
-1. Supabase-Projekt erstellen, Migrationen `supabase/migrations/001` bis `005` der Reihe nach ausführen.
-2. Microsoft-Login einrichten: `docs/MICROSOFT_LOGIN_EINRICHTEN.md`.
-3. In Vercel `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_ALLOWED_EMAIL_DOMAIN` setzen.
-4. Projektleitung legt in **Stammdaten** Firma (Suva-Anerkennung), Mitarbeitende (Ausbildung, Vorsorge) und Geräte (Revision) an.
-5. Mit einer Testbaustelle auf zwei Geräten durchspielen, siehe `docs/LAUNCH.md`.

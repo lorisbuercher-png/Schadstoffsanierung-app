@@ -1,13 +1,11 @@
 "use client";
 /* Datenhaltung des digitalen Baustellenordners.
-   - Cloud-Betrieb (Supabase): versionierte Datensätze über save_app_records; jede Version wird in der
-     Datenbank unveränderbar protokolliert (Migration 004).
+   - Cloud-Betrieb (Cloudflare Worker + D1): versionierte Datensätze über /api/records; jede Version wird in der
+     Datenbank unveränderbar protokolliert (worker/schema.sql).
    - Offline: Jede Eingabe landet sofort in einem lokalen Postausgang (localStorage) und wird übertragen,
      sobald wieder Netz da ist. Bei gleichzeitigen Änderungen werden die Stände zusammengeführt.
    - Demo-Betrieb ohne Supabase: alles lokal mit Beispieldaten. */
 import { useSyncExternalStore } from "react";
-import { createClient } from "../supabase/client";
-import { istSupabaseKonfiguriert } from "../supabase/config";
 import { neueBaustelle } from "./ablauf";
 import { dateiablageStarten } from "./dateien";
 import { demoDaten } from "./demo";
@@ -29,8 +27,7 @@ let ausgang: Record<string, Ausgang> = {};
 let anfrage: string | null = null;
 let unterwegs: Record<string, unknown> | null = null;
 let benutzer: Benutzer | null = null;
-let organisation: string | null = null;
-let sync: Sync = { status: "laden", fehler: "", online: true, wartend: 0, zuletzt: null, modus: istSupabaseKonfiguriert() ? "cloud" : "demo" };
+let sync: Sync = { status: "laden", fehler: "", online: true, wartend: 0, zuletzt: null, modus: process.env.NEXT_PUBLIC_DEMO === "1" ? "demo" : "cloud" };
 let version = 0;
 let gestartet = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -71,17 +68,18 @@ export async function starten() {
     return;
   }
   try {
-    const client = createClient();
-    const { data: u, error: e1 } = await client.auth.getUser();
-    if (e1 || !u.user) throw new Error("Bitte erneut anmelden.");
-    const { data: p, error: e2 } = await client.from("profile").select("id,rolle,organisation_id,name,email").eq("id", u.user.id).eq("aktiv", true).single();
-    if (e2 || !p || !["admin", "vorarbeiter"].includes(p.rolle)) throw new Error("Für dieses Konto fehlt die Berechtigung. Bitte die Projektleitung kontaktieren.");
-    benutzer = { id: p.id, name: p.name || p.email, rolle: p.rolle };
-    organisation = p.organisation_id;
+    // Letzten Stand auf dem Gerät sofort zeigen, auch ohne Netz
+    const gemerkt = lsGet<Benutzer | null>("bb-v2-benutzer", null);
+    if (gemerkt) { benutzer = gemerkt; server = new Map(Object.entries(lsGet<Record<string, Doc>>(cacheKey(), {}))); }
+    const r = await fetch("/api/ich", { cache: "no-store" });
+    const ich = await r.json().catch(() => ({})) as { email?: string; name?: string; rolle?: Benutzer["rolle"]; fehler?: string };
+    if (!r.ok || !ich.email) throw new Error(ich.fehler || "Anmeldung fehlgeschlagen.");
+    benutzer = { id: ich.email, name: ich.name || ich.email, rolle: ich.rolle! };
+    lsSet("bb-v2-benutzer", benutzer);
     const lokal = lsGet<{ anfrage: string | null; ausgang: Record<string, Ausgang> }>(ausgangKey(), { anfrage: null, ausgang: {} });
     anfrage = lokal.anfrage; ausgang = lokal.ausgang;
     server = new Map(Object.entries(lsGet<Record<string, Doc>>(cacheKey(), {})));
-    dateiablageStarten(organisation);
+    dateiablageStarten(true);
     await laden();
     setInterval(() => { if (Object.keys(ausgang).length) void senden(); }, 20_000);
   } catch (e) {
@@ -92,14 +90,10 @@ export async function starten() {
 }
 
 async function laden() {
-  const client = createClient();
+  const r = await fetch("/api/records", { cache: "no-store" });
+  if (!r.ok) throw new Error("Die Ablage ist nicht erreichbar.");
   const neu = new Map<string, Doc>();
-  for (let von = 0; ; von += 500) {
-    const { data, error } = await client.from("app_records").select("key,value,version").like("key", "v2-%").order("key").range(von, von + 499);
-    if (error) throw new Error("Die Ablage ist nicht erreichbar.");
-    data.forEach((r) => { if (r.value !== null) neu.set(r.key, { value: JSON.parse(r.value), version: r.version }); });
-    if (data.length < 500) break;
-  }
+  ((await r.json()) as { key: string; value: string; version: number }[]).forEach((x) => neu.set(x.key, { value: JSON.parse(x.value), version: x.version }));
   server = neu;
   sichern();
   melden({ status: "bereit", online: true, zuletzt: Date.now(), fehler: "" });
@@ -127,16 +121,14 @@ async function senden(): Promise<void> {
   sichern();
   const keys = Object.keys(ausgang).slice(0, 50);
   unterwegs = Object.fromEntries(keys.map((k) => [k, ausgang[k].value]));
-  const batch = keys.map((k) => ({ key: k, value: ausgang[k].value === null ? null : JSON.stringify(ausgang[k].value), version: ausgang[k].baseVersion }));
+  const batch = keys.map((k) => ({ key: k, value: JSON.stringify(ausgang[k].value), version: ausgang[k].baseVersion }));
   try {
-    const { data, error } = await createClient().rpc("save_app_records", { p_request: anfrage, p_changes: batch });
-    if (error) {
-      if (error.code === "P0001" && /CONFLICT/.test(error.message)) { await konflikteLoesen(keys); anfrage = null; unterwegs = null; return senden(); }
-      if (error.code === "P0001") { anfrage = null; melden({ status: "fehler", fehler: fehlerText(error.message) }); return; }
-      melden({ online: false });
-      return;
-    }
-    (data as { key: string; value: string | null; version: number }[]).forEach((r) => {
+    const r = await fetch("/api/records", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ request: anfrage, changes: batch }) });
+    const data = await r.json().catch(() => ({})) as { rows?: { key: string; version: number }[]; code?: string; fehler?: string };
+    if (r.status === 409) { await konflikteLoesen(keys); anfrage = null; unterwegs = null; return senden(); }
+    if (r.status >= 400 && r.status < 500) { anfrage = null; melden({ status: "fehler", fehler: fehlerText(data.code || "", data.fehler) }); return; }
+    if (!r.ok || !data.rows) { melden({ online: false }); return; }
+    data.rows.forEach((r) => {
       const gesendet = unterwegs![r.key];
       server.set(r.key, { value: gesendet, version: r.version });
       if (ausgang[r.key]?.value === gesendet) delete ausgang[r.key];
@@ -154,8 +146,9 @@ async function senden(): Promise<void> {
 }
 
 async function konflikteLoesen(keys: string[]) {
-  const { data } = await createClient().from("app_records").select("key,value,version").in("key", keys);
-  (data || []).forEach((r) => {
+  const res = await fetch(`/api/records?keys=${encodeURIComponent(keys.join(","))}`, { cache: "no-store" });
+  const data = res.ok ? ((await res.json()) as { key: string; value: string; version: number }[]) : [];
+  data.forEach((r) => {
     const a = ausgang[r.key]; if (!a) return;
     const remote = r.value === null ? null : JSON.parse(r.value);
     server.set(r.key, { value: remote, version: r.version });
@@ -163,10 +156,10 @@ async function konflikteLoesen(keys: string[]) {
   });
   sichern();
 }
-function fehlerText(m: string) {
-  if (/FORBIDDEN/.test(m)) return "Für diese Änderung fehlt die Berechtigung (z.B. Kopfdaten oder Team nur durch die Projektleitung). Die Änderung wurde nicht gespeichert.";
-  if (/TOO_LARGE/.test(m)) return "Der Datensatz ist zu gross. Bitte die Projektleitung informieren.";
-  return "Speichern wurde abgelehnt. Bitte die Projektleitung informieren.";
+function fehlerText(code: string, text?: string) {
+  if (code === "FORBIDDEN") return `${text || "Für diese Änderung fehlt die Berechtigung."} Die Änderung wurde nicht gespeichert.`;
+  if (code === "TOO_LARGE") return "Der Datensatz ist zu gross. Bitte die Projektleitung informieren.";
+  return text || "Speichern wurde abgelehnt. Bitte die Projektleitung informieren.";
 }
 export function ausgangVerwerfen() { ausgang = {}; anfrage = null; sichern(); melden({ status: "bereit", fehler: "" }); }
 

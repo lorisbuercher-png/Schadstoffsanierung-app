@@ -1,19 +1,19 @@
 "use client";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import {
   aktuellePhase, checklisteOk, datumText, dauerText, GRENZEN, inDerZone, letzteMessung, maskenzeit, naechsterSchritt, NOTFALL, offeneMaengel,
   PHASE_SANIERUNG, PHASEN, register, schrittErledigt, tagesabschlussSperren, tagVon, teamIds, uhrzeit, zutrittSperren,
-} from "../../../lib/v2/ablauf";
-import { baustelleAendern, useDaten } from "../../../lib/v2/store";
-import type { Baustelle, DateiRef, Stammdaten } from "../../../lib/v2/typen";
-import { DateiFeld, DateiListe } from "../../../components/v2/Dateien";
-import { useJetzt } from "../../../components/v2/hooks";
-import Route from "../../../components/v2/Route";
+} from "../../lib/v2/ablauf";
+import { baustelleAendern, useDaten } from "../../lib/v2/store";
+import type { Baustelle, DateiRef, Stammdaten } from "../../lib/v2/typen";
+import { DateiFeld, DateiListe } from "../../components/v2/Dateien";
+import { useJetzt } from "../../components/v2/hooks";
+import Route from "../../components/v2/Route";
 
-export default function BaustellePage() {
-  const { id } = useParams<{ id: string }>();
+function BaustellePageInhalt() {
+  const id = useSearchParams().get("id") || "";
   const { baustellen, stamm, benutzer } = useDaten();
   const jetzt = useJetzt(), heute = tagVon(jetzt);
   const b = baustellen.find((x) => x.id === id);
@@ -61,7 +61,7 @@ function PhaseKarte({ b, stamm, heute, i, p, admin }: { b: Baustelle; stamm: Sta
           <div className="zeile" key={s.id}>
             <span className={`ic ${ok ? "d" : neinOffen ? "x" : gesperrt ? "" : "n"}`}>{ok ? "✓" : neinOffen ? "!" : ""}</span>
             <div><b>{s.titel}</b><small>{status(b, s.id, ok) || s.hilfe}{s.nurBuero && !admin && !ok ? " · durch die Projektleitung" : ""}</small></div>
-            {darf && <Link className={`btn ${!ok && i === p ? "p" : ""}`} href={`/baustellen/${b.id}/schritt/${s.id}`}>{ok ? "Ansehen" : "Öffnen"}</Link>}
+            {darf && <Link className={`btn ${!ok && i === p ? "p" : ""}`} href={`/baustelle/schritt?id=${b.id}&s=${s.id}`}>{ok ? "Ansehen" : "Öffnen"}</Link>}
           </div>
         );
       })}
@@ -118,7 +118,7 @@ function Heute({ b, stamm, jetzt, name }: { b: Baustelle; stamm: Stammdaten; jet
         <div className="kachel">
           <h3>1 · Tagescheck (Journal AS9)</h3>
           {tcOk ? <span className="okt">Freigegeben – {tc!.unterschrift!.name}, {uhrzeit(tc!.unterschrift!.zeit)}</span> : tc?.unterschrift ? <span className="warn">Nein-Punkte offen</span> : <span className="mut">Noch nicht gemacht</span>}
-          <Link className={`btn ${tcOk ? "" : "p"}`} href={`/baustellen/${b.id}/schritt/tagescheck`}>{tcOk ? "Ansehen" : "Tagescheck machen"}</Link>
+          <Link className={`btn ${tcOk ? "" : "p"}`} href={`/baustelle/schritt?id=${b.id}&s=tagescheck`}>{tcOk ? "Ansehen" : "Tagescheck machen"}</Link>
         </div>
         <div className="kachel">
           <h3>2 · Unterdruck (Protokoll AS11)</h3>
@@ -144,8 +144,8 @@ function Heute({ b, stamm, jetzt, name }: { b: Baustelle; stamm: Stammdaten; jet
               </div>
               <div className="row">
                 {drin ? <button className="btn dk" onClick={() => buchen(mid, "aus")}>Aus</button> : <>
-                  {!psaOk && <Link className="btn" href={`/baustellen/${b.id}/schritt/psa/${mid}`}>PSA prüfen</Link>}
-                  {!instruiertOk(sperren) && <Link className="btn" href={`/baustellen/${b.id}/schritt/instruktion`}>Instruktion</Link>}
+                  {!psaOk && <Link className="btn" href={`/baustelle/schritt?id=${b.id}&s=psa&w=${mid}`}>PSA prüfen</Link>}
+                  {!instruiertOk(sperren) && <Link className="btn" href={`/baustelle/schritt?id=${b.id}&s=instruktion`}>Instruktion</Link>}
                   <button className="btn p" disabled={sperren.length > 0} onClick={() => buchen(mid, "ein")}>Ein</button>
                 </>}
               </div>
@@ -208,9 +208,13 @@ function Ordner({ b, stamm, heute }: { b: Baustelle; stamm: Stammdaten; heute: s
       <p className="sub">{r.filter((x) => x.ok).length} von 12 Registern gefüllt</p>
       {r.map((x) => <div className="reg" key={x.nr}><span>{x.nr}</span><span>{x.titel}</span><em className={x.ok ? "f" : ""}>{x.info || (x.ok ? "vorhanden" : "leer")}</em></div>)}
       <div className="row" style={{ marginTop: 14 }}>
-        <Link className="btn dk" href={`/baustellen/${b.id}/ordner`}>Ordner öffnen / drucken</Link>
-        <Link className="btn" href={`/baustellen/${b.id}/suva`}>Suva-Audit</Link>
+        <Link className="btn dk" href={`/baustelle/ordner?id=${b.id}`}>Ordner öffnen / drucken</Link>
+        <Link className="btn" href={`/baustelle/suva?id=${b.id}`}>Suva-Audit</Link>
       </div>
     </section>
   );
+}
+
+export default function BaustellePage() {
+  return <Suspense fallback={<main className="seite"><p className="mut">Wird geladen …</p></main>}><BaustellePageInhalt /></Suspense>;
 }

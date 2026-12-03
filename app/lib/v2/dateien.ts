@@ -1,12 +1,11 @@
 "use client";
 /* Fotos, PDFs und Unterschriften: zuerst sicher auf dem Gerät (IndexedDB), danach in die Cloud-Ablage.
    So geht auf der Baustelle ohne Netz nichts verloren. Dateien werden nie überschrieben oder gelöscht. */
-import { createClient } from "../supabase/client";
 import type { DateiRef } from "./typen";
 
 type Eintrag = { id: string; blob: Blob; pfad: string; hochgeladen: boolean };
-const DB = "bb-v2-dateien", STORE = "dateien", BUCKET = "baustellenordner";
-let organisation: string | null = null;
+const DB = "bb-v2-dateien", STORE = "dateien";
+let cloud = false;
 let laeuft = false;
 const hoerer = new Set<() => void>();
 let offen = 0;
@@ -59,10 +58,11 @@ export async function dateiUrl(ref: DateiRef): Promise<string | null> {
     const e = await tx<Eintrag | undefined>("readonly", (s) => s.get(ref.id));
     if (e) { const u = URL.createObjectURL(e.blob); urls.set(ref.id, u); return u; }
   } catch { /* kein IndexedDB */ }
-  if (!organisation) return null;
-  const { data } = await createClient().storage.from(BUCKET).createSignedUrl(`${organisation}/${ref.pfad}`, 3600);
-  if (data?.signedUrl) urls.set(ref.id, data.signedUrl);
-  return data?.signedUrl || null;
+  if (!cloud) return null;
+  // Gleiche Adresse wie die App: die Anmeldung (Cloudflare Access) gilt auch für Dateien
+  const u = `/api/dateien/${ref.pfad.split("/").map(encodeURIComponent).join("/")}`;
+  urls.set(ref.id, u);
+  return u;
 }
 
 export const offeneUploads = () => offen;
@@ -71,24 +71,24 @@ const melden = (n: number) => { offen = n; hoerer.forEach((f) => f()); };
 
 /** Lädt alle noch nicht übertragenen Dateien hoch (nur im Cloud-Betrieb) */
 export async function hochladen() {
-  if (!organisation || laeuft) return;
+  if (!cloud || laeuft) return;
   laeuft = true;
   try {
     const alle = await tx<Eintrag[]>("readonly", (s) => s.getAll());
     const warten = alle.filter((e) => !e.hochgeladen);
     melden(warten.length);
     for (const e of warten) {
-      const { error } = await createClient().storage.from(BUCKET).upload(`${organisation}/${e.pfad}`, e.blob, { upsert: false, contentType: e.blob.type });
-      if (error && !/exists|Duplicate/i.test(error.message)) break;
+      const r = await fetch(`/api/dateien/${e.pfad.split("/").map(encodeURIComponent).join("/")}`, { method: "PUT", headers: { "content-type": e.blob.type || "application/octet-stream" }, body: e.blob }).catch(() => null);
+      if (!r?.ok) break;
       await tx("readwrite", (s) => s.put({ ...e, hochgeladen: true }));
       melden(--offen);
     }
   } catch { /* nächster Versuch beim nächsten Online-Ereignis */ }
   finally { laeuft = false; }
 }
-export function dateiablageStarten(org: string | null) {
-  organisation = org;
-  if (!org) return;
+export function dateiablageStarten(aktiv: boolean) {
+  cloud = aktiv;
+  if (!aktiv) return;
   void hochladen();
   window.addEventListener("online", () => void hochladen());
   setInterval(() => void hochladen(), 60_000);

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { datumText, tagVon } from "../../lib/v2/ablauf";
 import { stammAendern, useDaten } from "../../lib/v2/store";
 import { useJetzt } from "../../components/v2/hooks";
@@ -7,7 +7,7 @@ import type { Geraet, Mitarbeiter } from "../../lib/v2/typen";
 
 /** Firma, Mitarbeitende und Geräteinventar – nur Projektleitung. Daraus prüft die App Ausbildung, Vorsorge und Revisionen. */
 export default function Stammdaten() {
-  const { stamm, benutzer } = useDaten();
+  const { stamm, benutzer, sync } = useDaten();
   const [neuM, setNeuM] = useState(""); const [neuG, setNeuG] = useState("");
   const jetzt = useJetzt();
   if (benutzer?.rolle !== "admin") return <main className="seite schmal"><h1>Nur für die Projektleitung</h1></main>;
@@ -27,6 +27,7 @@ export default function Stammdaten() {
           <label className="feld">Gültig bis<input type="date" defaultValue={firma.anerkennungBis} onChange={(e) => stammAendern((s) => { s.firma = { ...firma, anerkennungBis: e.target.value }; })} /></label>
         </div>
       </section>
+      {sync.modus === "cloud" && <Zugaenge ich={benutzer.id} />}
       <section className="karte" style={{ marginTop: 16 }}>
         <h2>Mitarbeitende</h2>
         <div className="scroll"><table className="tab" style={{ marginTop: 10 }}>
@@ -65,5 +66,37 @@ export default function Stammdaten() {
         </form>
       </section>
     </main>
+  );
+}
+
+type Zugang = { email: string; name: string | null; rolle: "admin" | "vorarbeiter"; aktiv: number; erstellt: string };
+/** Wer sich anmelden darf. Neue Firmenkonten erscheinen hier nach der ersten Anmeldung automatisch als Vorarbeiter. */
+function Zugaenge({ ich }: { ich: string }) {
+  const [liste, setListe] = useState<Zugang[] | null>(null);
+  const [fehler, setFehler] = useState("");
+  const laden = () => fetch("/api/benutzer", { cache: "no-store" }).then((r) => r.json()).then((d) => Array.isArray(d) ? setListe(d) : setFehler(d.fehler || "Nicht verfügbar")).catch(() => setFehler("Keine Verbindung"));
+  useEffect(() => { void laden(); }, []);
+  const aendern = async (z: Zugang, t: Partial<Zugang>) => {
+    const r = await fetch("/api/benutzer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: z.email, name: z.name, rolle: t.rolle ?? z.rolle, aktiv: (t.aktiv ?? z.aktiv) ? true : false }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) setFehler(d.fehler || "Speichern fehlgeschlagen"); else { setFehler(""); void laden(); }
+  };
+  return (
+    <section className="karte" style={{ marginTop: 16 }}>
+      <h2>Zugänge zur App</h2>
+      <p className="sub">Wer sich mit einer @bb-schadstoffsanierung.ch-Adresse anmeldet, erscheint hier automatisch als Vorarbeiter.</p>
+      {fehler && <p className="warn">{fehler}</p>}
+      {!liste ? <p className="mut">Wird geladen …</p> : (
+        <div className="scroll"><table className="tab">
+          <thead><tr><th>E-Mail</th><th>Name</th><th>Rolle</th><th>Aktiv</th></tr></thead>
+          <tbody>{liste.map((z) => (
+            <tr key={z.email}>
+              <td>{z.email}</td><td>{z.name}</td>
+              <td><select value={z.rolle} disabled={z.email === ich} onChange={(e) => void aendern(z, { rolle: e.target.value as Zugang["rolle"] })}><option value="admin">Projektleitung</option><option value="vorarbeiter">Vorarbeiter</option></select></td>
+              <td><input className="box" type="checkbox" checked={Boolean(z.aktiv)} disabled={z.email === ich} onChange={(e) => void aendern(z, { aktiv: e.target.checked ? 1 : 0 })} aria-label="Aktiv" /></td>
+            </tr>))}</tbody>
+        </table></div>
+      )}
+    </section>
   );
 }

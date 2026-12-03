@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { baustelleAnlegen, useDaten } from "../../../lib/v2/store";
+import { baustelleAnlegen, useDaten } from "../../lib/v2/store";
 
 export default function NeueBaustelle() {
   const { benutzer, baustellen } = useDaten();
@@ -20,7 +20,7 @@ export default function NeueBaustelle() {
         e.preventDefault();
         if (!f.name.trim() || !f.nr.trim() || !f.start) return setFehler("Nummer, Projektname und Start ausfüllen.");
         const id = baustelleAnlegen({ ...f, name: f.name.trim() });
-        router.push(`/baustellen/${id}`);
+        router.push(`/baustelle?id=${id}`);
       }}>
         <div className="felder">{feld("nr", "Nummer")}{feld("name", "Projektname")}{feld("adresse", "Adresse")}{feld("ort", "Ort")}{feld("start", "Start", "date")}{feld("art", "Was wird saniert?")}{feld("bauherr", "Bauherrschaft")}{feld("fachbauleitung", "Fachbauleitung / Messung")}</div>
         {fehler && <p className="warn">{fehler}</p>}

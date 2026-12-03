@@ -1,13 +1,8 @@
 import type { NextConfig } from "next";
+
+/* Statischer Export: Cloudflare liefert die Seiten aus, der Worker (worker/index.ts) stellt die API bereit. */
 const nextConfig: NextConfig = {
-  async headers() {
-    return [{source:"/(.*)",headers:[
-      {key:"X-Content-Type-Options",value:"nosniff"},
-      {key:"X-Frame-Options",value:"DENY"},
-      {key:"Referrer-Policy",value:"same-origin"},
-      {key:"X-Robots-Tag",value:"noindex, nofollow"},
-      {key:"Cache-Control",value:"private, no-store"},
-    ]}];
-  },
+  output: "export",
+  images: { unoptimized: true },
 };
 export default nextConfig;

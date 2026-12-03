@@ -1,20 +1,21 @@
 "use client";
+import { Suspense } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   dauerText, datumText, instruktionsCode, maskenzeit, NOTFALL, register, tagVon, teamIds, uhrzeit, type LuftbilanzWerte,
-} from "../../../../lib/v2/ablauf";
-import { useDaten } from "../../../../lib/v2/store";
-import { suvaAudit } from "../../../../lib/v2/suva";
-import type { Baustelle, Stammdaten } from "../../../../lib/v2/typen";
-import { ChecklisteAnzeige } from "../../../../components/v2/Checkliste";
-import { DateiLink, DateiListe } from "../../../../components/v2/Dateien";
-import LuftbilanzRechner from "../../../../components/v2/Luftbilanz";
-import { useJetzt } from "../../../../components/v2/hooks";
+} from "../../../lib/v2/ablauf";
+import { useDaten } from "../../../lib/v2/store";
+import { suvaAudit } from "../../../lib/v2/suva";
+import type { Baustelle, Stammdaten } from "../../../lib/v2/typen";
+import { ChecklisteAnzeige } from "../../../components/v2/Checkliste";
+import { DateiLink, DateiListe } from "../../../components/v2/Dateien";
+import LuftbilanzRechner from "../../../components/v2/Luftbilanz";
+import { useJetzt } from "../../../components/v2/hooks";
 
 /** Der digitale Baustellenordner: alle 12 Register auf einer Seite, druck- und PDF-fähig (Browser «Drucken → Als PDF sichern»). */
-export default function OrdnerPage() {
-  const { id } = useParams<{ id: string }>();
+function OrdnerPageInhalt() {
+  const id = useSearchParams().get("id") || "";
   const { baustellen, stamm } = useDaten();
   const jetzt = useJetzt();
   const b = baustellen.find((x) => x.id === id);
@@ -29,7 +30,7 @@ export default function OrdnerPage() {
   return (
     <main className="seite ordner">
       <div className="nicht-drucken row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
-        <Link className="zurueck" href={`/baustellen/${b.id}`}>‹ {b.name}</Link>
+        <Link className="zurueck" href={`/baustelle?id=${b.id}`}>‹ {b.name}</Link>
         <button className="btn dk" onClick={() => window.print()}>Drucken / als PDF sichern</button>
       </div>
       <section className="erste">
@@ -125,4 +126,8 @@ function Druckprotokoll({ b }: { b: Baustelle }) {
   if (!m.length) return <p className="mut">Keine Messungen.</p>;
   return <table className="tab"><thead><tr><th>Datum</th><th>Zeit</th><th style={{ textAlign: "right" }}>Pa</th><th>Betrieb</th><th>Gemessen von</th></tr></thead>
     <tbody>{m.map((x, i) => <tr key={i}><td>{datumText(tagVon(x.zeit))}</td><td>{uhrzeit(x.zeit)}</td><td style={{ textAlign: "right" }} className={x.pa < (x.pause ? 10 : 20) ? "warn" : ""}>{x.pa}</td><td>{x.pause ? "Pause" : "Arbeit"}</td><td>{x.name}</td></tr>)}</tbody></table>;
+}
+
+export default function OrdnerPage() {
+  return <Suspense fallback={<main className="seite"><p className="mut">Wird geladen …</p></main>}><OrdnerPageInhalt /></Suspense>;
 }
