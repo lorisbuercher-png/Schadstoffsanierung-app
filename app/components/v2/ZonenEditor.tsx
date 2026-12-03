@@ -35,6 +35,7 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
   const [planMassstab, setPlanMassstab] = useState("100");
   const [laedt, setLaedt] = useState(false);
   const [dreiD, setDreiD] = useState(false);
+  const [neuerMassstab, setNeuerMassstab] = useState(String(start.planMassstab || 100));
   const svg = useRef<SVGSVGElement>(null);
   const zug = useRef<{ art: "verschieben" | "pan" | "rechteck"; start: P; id?: string; ansicht?: typeof ansicht } | null>(null);
 
@@ -128,13 +129,13 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
   function zoom(f: number) { setAnsicht((a) => ({ x: a.x + (a.b * (1 - f)) / 2, y: a.y + (a.h * (1 - f)) / 2, b: a.b * f, h: a.h * f })); }
   const alles = () => { const g = grenzen(plan); setAnsicht({ ...g, b: g.b + LEGENDE_B }); };
 
-  async function hintergrund(r: DateiRef) {
+  async function hintergrund(r: DateiRef, papier?: { b: number; h: number }) {
     const u = await dateiUrl(r);
     if (!u) return;
     const img = new Image();
     img.onload = () => {
       const pxProM = 50;
-      aendern({ ...plan, hintergrund: r, bgB: img.naturalWidth / pxProM, bgH: img.naturalHeight / pxProM, massstabGesetzt: false });
+      aendern({ ...plan, hintergrund: r, bgB: img.naturalWidth / pxProM, bgH: img.naturalHeight / pxProM, massstabGesetzt: false, papierB: papier?.b, papierH: papier?.h, planMassstab: undefined });
       const g = { x: -1, y: -1, b: img.naturalWidth / pxProM + 2, h: img.naturalHeight / pxProM + 2 };
       setAnsicht({ ...g, b: g.b + LEGENDE_B });
       werkzeug("massstab");
@@ -166,11 +167,21 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
     URL.revokeObjectURL(pdf.vorschau); setPdf(null);
     if (mitMassstab && m > 0) {
       const bgB = pdf.ptB * PT_IN_M * m, bgH = pdf.ptH * PT_IN_M * m;
-      aendern({ ...plan, hintergrund: ref, bgB, bgH, massstabGesetzt: true });
+      aendern({ ...plan, hintergrund: ref, bgB, bgH, massstabGesetzt: true, papierB: pdf.ptB * PT_IN_M, papierH: pdf.ptH * PT_IN_M, planMassstab: m });
       setAnsicht({ x: -1, y: -1, b: bgB + 2 + LEGENDE_B, h: bgH + 2 });
       setWz("rechteck");
       setStatus(`Grundriss im Massstab 1:${m} übernommen. Kontrolle: Mit «📏 Massstab» eine bemasste Wand nachmessen.`);
-    } else await hintergrund(ref);
+    } else await hintergrund(ref, { b: pdf.ptB * PT_IN_M, h: pdf.ptH * PT_IN_M });
+  }
+
+  /** Planmassstab (1:x) nachträglich setzen oder ändern – nur bei PDF-Grundrissen */
+  function planMassstabSetzen() {
+    const m = Number(neuerMassstab.replace(/^1:/, ""));
+    if (!plan.papierB || !plan.bgB || !(m > 0)) return;
+    const f = (plan.papierB * m) / plan.bgB;
+    aendern({ ...skalieren(plan, f), massstabGesetzt: true, planMassstab: m });
+    setAnsicht((a) => ({ x: a.x * f, y: a.y * f, b: a.b * f, h: a.h * f }));
+    setStatus(`Massstab 1:${m} gesetzt. Gezeichnete Zonen und Symbole wurden mitskaliert.`);
   }
 
   function massstabUebernehmen() {
@@ -179,7 +190,7 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
     const d = Math.hypot(entwurf[1].x - entwurf[0].x, entwurf[1].y - entwurf[0].y);
     if (d <= 0) return;
     const f = m / d;
-    aendern({ ...skalieren(plan, f), massstabGesetzt: true });
+    aendern({ ...skalieren(plan, f), massstabGesetzt: true, planMassstab: undefined });
     setAnsicht((a) => ({ x: a.x * f, y: a.y * f, b: a.b * f, h: a.h * f }));
     setEntwurf([]); setMassLaenge(""); setStatus("Massstab gesetzt. Jetzt die Zone zeichnen."); setWz("rechteck");
   }
@@ -248,8 +259,19 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
             {laedt ? "Wird geladen …" : plan.hintergrund ? "Anderer Grundriss (PDF / Bild)" : "Grundriss einfügen (PDF / Bild)"}
             <input type="file" accept="application/pdf,image/*" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void grundrissDatei(f); }} />
           </label>
-          {plan.hintergrund && <button className="btn" onClick={() => aendern({ ...plan, hintergrund: undefined, bgB: undefined, bgH: undefined })}>Grundriss entfernen</button>}
+          {plan.hintergrund && <button className="btn" onClick={() => aendern({ ...plan, hintergrund: undefined, bgB: undefined, bgH: undefined, papierB: undefined, papierH: undefined, planMassstab: undefined, massstabGesetzt: false })}>Grundriss entfernen</button>}
         </div>
+        {plan.hintergrund && (
+          <div className="row massstab-zeile">
+            <b>Massstab:</b>
+            <span className={plan.massstabGesetzt ? "okt" : "warn"}>{plan.massstabGesetzt ? (plan.planMassstab ? `1:${plan.planMassstab}` : "nachgemessen") : "nicht gesetzt"}</span>
+            {plan.papierB && <>
+              <label className="row" style={{ gap: 6 }}>Plan 1:<input type="text" inputMode="numeric" value={neuerMassstab} onChange={(e) => setNeuerMassstab(e.target.value.replace(/[^0-9]/g, ""))} style={{ width: 80 }} /></label>
+              <button className="btn" onClick={planMassstabSetzen}>Übernehmen</button>
+            </>}
+            <button className="btn" onClick={() => { werkzeug("massstab"); setStatus("Anfang und Ende einer bemassten Wand antippen."); }}>📏 Mit bemasster Wand nachmessen</button>
+          </div>
+        )}
       </div>
 
       {pdf && (
@@ -263,7 +285,7 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
               <span>Seite {pdf.seite} von {pdf.seiten}</span>
               <button className="btn" disabled={pdf.seite >= pdf.seiten || laedt} onClick={() => void pdfSeite(pdf.datei, pdf.name, pdf.seite + 1)}>▶</button>
             </>}
-            <label className="feld" style={{ width: 170 }}>Planmassstab 1:<input type="number" inputMode="numeric" value={planMassstab} onChange={(e) => setPlanMassstab(e.target.value)} /></label>
+            <label className="feld" style={{ width: 170 }}>Planmassstab 1:<input type="text" inputMode="numeric" value={planMassstab} onChange={(e) => setPlanMassstab(e.target.value.replace(/[^0-9]/g, ""))} /></label>
           </div>
           <p className="mut" style={{ margin: 0 }}>Der Massstab steht meist im Planstempel (z. B. 1:100 oder 1:50). Gilt nur, wenn der Plan in Originalgrösse als PDF gespeichert wurde, nicht bei Scans.</p>
           <div className="row">
@@ -278,7 +300,7 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
           {wz === "vieleck" && <p style={{ margin: 0 }}>Ecken nacheinander antippen. Zum Schliessen den ersten Punkt antippen {entwurf.length >= 3 && <button className="btn p" onClick={() => zoneSchliessen(entwurf)}>Zone schliessen</button>}</p>}
           {wz === "radierer" && <p style={{ margin: 0 }}>Radierer: Tippe auf alles, was weg soll. Fertig? Zurück auf «✋ Auswahl». Versehen? «↶ Rückgängig».</p>}
           {wz === "massstab" && entwurf.length === 2 ? (
-            <div className="row"><span>{status}</span><input type="number" inputMode="decimal" placeholder="Meter" value={massLaenge} onChange={(e) => setMassLaenge(e.target.value)} style={{ width: 110 }} /><button className="btn p" onClick={massstabUebernehmen}>Übernehmen</button></div>
+            <div className="row"><span>{status}</span><input type="text" inputMode="decimal" placeholder="Meter" value={massLaenge} onChange={(e) => setMassLaenge(e.target.value.replace(/[^0-9.,]/g, ""))} style={{ width: 110 }} /><button className="btn p" onClick={massstabUebernehmen}>Übernehmen</button></div>
           ) : <p style={{ margin: 0 }}>{status || (wz === "massstab" ? "Anfang und Ende einer bekannten Strecke antippen." : "")}</p>}
         </div>
       )}
@@ -376,7 +398,7 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
           {!gewaehlt && <p className="mut">Element antippen, um es zu bearbeiten oder zu verschieben. Leere Fläche ziehen verschiebt die Ansicht.</p>}
           {gewaehlt?.typ === "zone" && <div className="felder">
             <label className="feld">Name<input type="text" value={gewaehlt.name} onChange={(e) => setzeEl(gewaehlt.id, (x) => ({ ...x, name: e.target.value }) as Element, false)} /></label>
-            <label className="feld">Raumhöhe (m)<input type="number" step="0.1" value={gewaehlt.h} onChange={(e) => setzeEl(gewaehlt.id, (x) => ({ ...x, h: Number(e.target.value) || 0 }) as Element, false)} /></label>
+            <label className="feld">Raumhöhe (m)<ZahlFeld key={gewaehlt.id} wert={gewaehlt.h} onWert={(n) => setzeEl(gewaehlt.id, (x) => ({ ...x, h: n }) as Element, false)} /></label>
           </div>}
           {gewaehlt?.typ === "text" && <label className="feld">Text<input type="text" value={gewaehlt.text} onChange={(e) => setzeEl(gewaehlt.id, (x) => ({ ...x, text: e.target.value }) as Element, false)} /></label>}
           {gewaehlt?.typ === "symbol" && <p style={{ margin: 0 }}><b>{SYMBOLE[gewaehlt.art].name}</b></p>}
@@ -393,7 +415,7 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
             <tr><th>UHG nötig / gesetzt</th><td style={{ textAlign: "right" }} className={lb.uhgAnzahl < lb.uhgNoetig ? "warn" : ""}>{lb.uhgNoetig} / {lb.uhgAnzahl}</td></tr>
             <tr><th>Luftwechsel</th><td style={{ textAlign: "right" }} className={lb.ok ? "okt" : "warn"}>{runde(lb.luftwechsel, 1)}-fach</td></tr>
           </tbody></table> : <p className="mut">Zuerst eine Zone zeichnen.</p>}
-          <label className="feld">Nennleistung pro UHG (m³/h)<input type="number" step="100" value={plan.uhgLeistung} onChange={(e) => aendern({ ...plan, uhgLeistung: Number(e.target.value) || 0 }, false)} /></label>
+          <label className="feld">Nennleistung pro UHG (m³/h)<ZahlFeld wert={plan.uhgLeistung} onWert={(n) => aendern({ ...plan, uhgLeistung: n }, false)} /></label>
           {lb.probleme.length > 0 && zonen.length > 0 && <ul className="warn" style={{ margin: 0, paddingLeft: 18 }}>{lb.probleme.map((p) => <li key={p}>{p}</li>)}</ul>}
           <button className="btn" disabled={!zonen.length} onClick={() => { onLuftbilanz(luftbilanzAusPlan(plan, luftbilanz)); setStatus("In die Luftbilanz übernommen. Dort prüfen und abschliessen."); }}>In Luftbilanz übernehmen</button>
         </section>
@@ -405,4 +427,15 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
       </div>
     </div>
   );
+}
+
+/** Zahlenfeld, das man ganz leeren kann (keine «0», die sich nicht löschen lässt) */
+function ZahlFeld({ wert, onWert }: { wert: number; onWert: (n: number) => void }) {
+  const [text, setText] = useState(wert ? String(wert) : "");
+  return <input type="text" inputMode="decimal" value={text} onChange={(e) => {
+    const t = e.target.value.replace(/[^0-9.,]/g, "");
+    setText(t);
+    const n = Number(t.replace(",", "."));
+    onWert(Number.isFinite(n) ? n : 0);
+  }} />;
 }

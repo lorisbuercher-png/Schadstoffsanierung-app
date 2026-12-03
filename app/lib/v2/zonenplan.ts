@@ -18,6 +18,8 @@ export type Zonenplan = {
   /** Grösse des Hintergrundbilds in Metern (nach dem Massstab) */
   bgB?: number; bgH?: number;
   massstabGesetzt?: boolean;
+  /** Bei PDF-Grundrissen: Papiergrösse in Metern (1:1) und gewählter Planmassstab */
+  papierB?: number; papierH?: number; planMassstab?: number;
   uhgLeistung: number;
   elemente: Element[];
 };
