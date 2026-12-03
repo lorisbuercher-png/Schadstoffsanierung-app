@@ -9,7 +9,7 @@ import {
   type Element, type P, type SymbolTyp, type Zonenplan,
 } from "../../lib/v2/zonenplan";
 
-type Werkzeug = "auswahl" | "rechteck" | "vieleck" | "pfeil" | "text" | "massstab" | SymbolTyp;
+type Werkzeug = "auswahl" | "radierer" | "rechteck" | "vieleck" | "pfeil" | "text" | "massstab" | SymbolTyp;
 const raster = (n: number) => Math.round(n * 10) / 10;
 const neueId = () => crypto.randomUUID().slice(0, 8);
 const LEGENDE_B = 7.5;
@@ -71,6 +71,7 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
 
   function unten(ev: React.PointerEvent, id?: string) {
     const p = punkt(ev), r = { x: raster(p.x), y: raster(p.y) };
+    if (wz === "radierer") { if (id) loeschen(id); return; }
     svg.current?.setPointerCapture(ev.pointerId);
     if (wz === "auswahl") {
       if (id) { setSel(id); setVerlauf((v) => [...v.slice(-40), plan]); zug.current = { art: "verschieben", start: r, id }; }
@@ -224,7 +225,9 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
   return (
     <div className="zonen">
       <div className="zonen-werkzeuge karte">
-        <div className="row">{knopf("auswahl", "✋ Auswahl")}{knopf("rechteck", "▭ Zone Rechteck")}{knopf("vieleck", "⬠ Zone Vieleck")}{knopf("pfeil", "→ Luftstrom")}{knopf("text", "T Text")}{knopf("massstab", "📏 Massstab")}</div>
+        <div className="row">{knopf("auswahl", "✋ Auswahl")}{knopf("rechteck", "▭ Zone Rechteck")}{knopf("vieleck", "⬠ Zone Vieleck")}{knopf("pfeil", "→ Luftstrom")}{knopf("text", "T Text")}{knopf("massstab", "📏 Massstab")}
+          <button className={`btn${wz === "radierer" ? " loesch" : ""}`} onClick={() => werkzeug("radierer")}>🧽 Radierer</button>
+          {sel && <button className="btn loesch" onClick={() => loeschen(sel)}>🗑 Auswahl löschen</button>}</div>
         {gruppen.map((gr) => (
           <div key={gr} className="row" style={{ marginTop: 8, alignItems: "center" }}>
             <small className="mut" style={{ width: 110 }}>{gr}</small>
@@ -267,9 +270,10 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
           </div>
         </div>
       )}
-      {(status || wz === "vieleck" || wz === "massstab") && (
+      {(status || wz === "vieleck" || wz === "massstab" || wz === "radierer") && (
         <div className="karte grau" style={{ margin: "10px 0" }}>
           {wz === "vieleck" && <p style={{ margin: 0 }}>Ecken nacheinander antippen. Zum Schliessen den ersten Punkt antippen {entwurf.length >= 3 && <button className="btn p" onClick={() => zoneSchliessen(entwurf)}>Zone schliessen</button>}</p>}
+          {wz === "radierer" && <p style={{ margin: 0 }}>Radierer: Tippe auf alles, was weg soll. Fertig? Zurück auf «✋ Auswahl». Versehen? «↶ Rückgängig».</p>}
           {wz === "massstab" && entwurf.length === 2 ? (
             <div className="row"><span>{status}</span><input type="number" inputMode="decimal" placeholder="Meter" value={massLaenge} onChange={(e) => setMassLaenge(e.target.value)} style={{ width: 110 }} /><button className="btn p" onClick={massstabUebernehmen}>Übernehmen</button></div>
           ) : <p style={{ margin: 0 }}>{status || (wz === "massstab" ? "Anfang und Ende einer bekannten Strecke antippen." : "")}</p>}
@@ -279,7 +283,7 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
 
       <div className="zonen-flaeche">
         <svg ref={svg} fontFamily="-apple-system, Helvetica, Arial, sans-serif" viewBox={`${ansicht.x} ${ansicht.y} ${ansicht.b} ${ansicht.h}`} preserveAspectRatio="xMidYMid meet"
-          style={{ touchAction: "none", cursor: wz === "auswahl" ? "grab" : "crosshair" }}
+          style={{ touchAction: "none", cursor: wz === "auswahl" ? "grab" : wz === "radierer" ? "not-allowed" : "crosshair" }}
           onPointerDown={(e) => unten(e)} onPointerMove={bewegen} onPointerUp={oben} onPointerLeave={() => setMaus(null)}>
           <defs>
             <pattern id="raster" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M 1 0 L 0 0 0 1" fill="none" stroke="#e5e5ea" strokeWidth="0.02" /></pattern>
@@ -326,6 +330,22 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
           {wz === "vieleck" && entwurf.length > 0 && <polyline className="nur-editor" points={[...entwurf, ...(maus ? [maus] : [])].map((p) => `${p.x},${p.y}`).join(" ")} fill="rgba(255,59,48,.1)" stroke="#ff3b30" strokeWidth={0.06} />}
           {(wz === "pfeil" || wz === "massstab") && entwurf.length > 0 && <line className="nur-editor" x1={entwurf[0].x} y1={entwurf[0].y} x2={(entwurf[1] || maus || entwurf[0]).x} y2={(entwurf[1] || maus || entwurf[0]).y} stroke={wz === "massstab" ? "#ff9500" : "#007aff"} strokeWidth={0.08} />}
           {entwurf.map((p, i) => <circle key={i} className="nur-editor" cx={p.x} cy={p.y} r={fs * 0.4} fill="#ff9500" />)}
+
+          {/* Löschknopf direkt am gewählten Element */}
+          {gewaehlt && wz === "auswahl" && (() => {
+            const e = gewaehlt;
+            const pos = e.typ === "zone" ? { x: Math.max(...e.punkte.map((q) => q.x)), y: Math.min(...e.punkte.map((q) => q.y)) }
+              : e.typ === "pfeil" ? e.nach
+              : e.typ === "text" ? { x: e.x + e.text.length * 0.28, y: e.y - 0.5 }
+              : { x: e.x + Math.max(SYMBOLE[e.art].b, SYMBOLE[e.art].h) / 2, y: e.y - Math.max(SYMBOLE[e.art].b, SYMBOLE[e.art].h) / 2 };
+            const r = Math.max(0.3, ansicht.b / 60);
+            return (
+              <g className="nur-editor" style={{ cursor: "pointer" }} onPointerDown={(ev) => { ev.stopPropagation(); loeschen(e.id); }}>
+                <circle cx={pos.x} cy={pos.y} r={r} fill="#ff3b30" stroke="#fff" strokeWidth={r * 0.15} />
+                <path d={`M${pos.x - r * 0.4} ${pos.y - r * 0.4}L${pos.x + r * 0.4} ${pos.y + r * 0.4}M${pos.x + r * 0.4} ${pos.y - r * 0.4}L${pos.x - r * 0.4} ${pos.y + r * 0.4}`} stroke="#fff" strokeWidth={r * 0.22} strokeLinecap="round" pointerEvents="none" />
+              </g>
+            );
+          })()}
 
           {/* Legende */}
           <g>
