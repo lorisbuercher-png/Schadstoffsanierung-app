@@ -16,8 +16,9 @@ const neueId = () => crypto.randomUUID().slice(0, 8);
 const LEGENDE_B = 7.5;
 
 /** Zonenplan zeichnen: Grundriss als Hintergrund, Zone, Schleusen, UHG, Klappen, Wasser, Notfall. */
-export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeichern, onLuftbilanz, onBild3D }: {
+export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeichern, onLuftbilanz, onBild3D, onPdf }: {
   baustelleId: string; start: Zonenplan; luftbilanz?: LuftbilanzWerte; onBild3D?: (b: Blob) => void;
+  onPdf?: (plan: Zonenplan, bild: Blob, bild3D: Blob | null) => Promise<void>;
   onSpeichern: (plan: Zonenplan, bild: Blob, bild3D: Blob | null) => Promise<void> | void;
   onLuftbilanz: (werte: LuftbilanzWerte) => void;
 }) {
@@ -196,10 +197,20 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
   }
 
   /** Plan als PNG (ohne Auswahl-Markierungen, mit Legende, Hintergrund eingebettet) */
-  async function alsBild(): Promise<Blob> {
-    const g = grenzen(plan), vb = { ...g, b: g.b + LEGENDE_B };
+  async function alsBild(ausschnitt = false): Promise<Blob> {
+    const g = grenzen(plan);
+    let vb = { ...g, b: g.b + LEGENDE_B };
     const k = svg.current!.cloneNode(true) as SVGSVGElement;
     k.querySelectorAll(".nur-editor").forEach((n) => n.remove());
+    if (ausschnitt) {
+      // Nur die Zone mit Umgebung (für das PDF, das eine eigene Legende hat)
+      const pts = plan.elemente.flatMap((e) => e.typ === "zone" ? e.punkte : e.typ === "pfeil" ? [e.von, e.nach] : [{ x: e.x - 1.5, y: e.y - 1.5 }, { x: e.x + 1.5, y: e.y + 1.5 }]);
+      if (pts.length) {
+        const xs = pts.map((q) => q.x), ys = pts.map((q) => q.y), rand = 3;
+        vb = { x: Math.min(...xs) - rand, y: Math.min(...ys) - rand, b: Math.max(...xs) - Math.min(...xs) + 2 * rand, h: Math.max(...ys) - Math.min(...ys) + 2 * rand };
+        k.querySelector(".legende")?.remove();
+      }
+    }
     const breite = 2400, hoehe = Math.round((breite * vb.h) / vb.b);
     k.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.b} ${vb.h}`);
     k.setAttribute("width", String(breite)); k.setAttribute("height", String(hoehe));
@@ -374,7 +385,7 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
           })()}
 
           {/* Legende */}
-          <g>
+          <g className="legende">
             <rect x={legendeX} y={g.y + 0.5} width={LEGENDE_B - 1} height={1.2 + (benutzt.length + 2) * 0.75} fill="#fff" stroke="#c7c7cc" strokeWidth={0.04} rx={0.15} />
             <text x={legendeX + 0.3} y={g.y + 1.2} fontSize={0.42} fontWeight={700}>Legende</text>
             <rect x={legendeX + 0.3} y={g.y + 1.65} width={0.6} height={0.45} fill="rgba(255,59,48,.14)" stroke="#ff3b30" strokeWidth={0.05} />
@@ -423,6 +434,11 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
 
       <div className="fuss" style={{ position: "static" }}>
         <span className="mut" style={{ flex: "1 1 auto" }}>{plan.elemente.length} Elemente{status && ` · ${status}`}</span>
+        {onPdf && <button className="btn" disabled={!zonen.length || laedt} onClick={async () => {
+          setLaedt(true); setStatus("PDF wird erstellt …");
+          try { await onPdf(plan, await alsBild(true), await zone3DBild(plan, bgUrl)); setStatus("PDF heruntergeladen."); }
+          catch { setStatus("PDF konnte nicht erstellt werden."); } finally { setLaedt(false); }
+        }}>⬇ Als PDF herunterladen</button>}
         <button className="btn p" disabled={!zonen.length} onClick={() => void speichern()}>Zonenplan speichern</button>
       </div>
     </div>

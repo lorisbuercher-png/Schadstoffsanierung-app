@@ -8,7 +8,7 @@ import {
   schrittById, schrittErledigt, tagVon, teamIds, uhrzeit, type LuftbilanzWerte, type Schritt,
 } from "../../../lib/v2/ablauf";
 import { CHECKLISTEN, type ChecklistenCode } from "../../../lib/v2/checklisten";
-import { dateiSpeichern } from "../../../lib/v2/dateien";
+import { dateiSpeichern, dateiUrl } from "../../../lib/v2/dateien";
 import { baustelleAendern, useDaten } from "../../../lib/v2/store";
 import type { Baustelle, Checkliste, DateiRef, Kontakt, Stammdaten } from "../../../lib/v2/typen";
 import ChecklisteEditor from "../../../components/v2/Checkliste";
@@ -16,6 +16,7 @@ import { DateiFeld, DateiLink, DateiListe } from "../../../components/v2/Dateien
 import LuftbilanzRechner from "../../../components/v2/Luftbilanz";
 import ZonenEditor from "../../../components/v2/ZonenEditor";
 import { Zone3DAnsicht } from "../../../components/v2/Zone3D";
+import { herunterladen, zonenplanPdf } from "../../../lib/v2/zonenplanPdf";
 import { leererPlan, type Zonenplan } from "../../../lib/v2/zonenplan";
 import Unterschrift, { type UnterschriftRef } from "../../../components/v2/Unterschrift";
 import { useJetzt } from "../../../components/v2/hooks";
@@ -65,6 +66,7 @@ function SchrittPageInhalt() {
         const r = await dateiSpeichern(bild, b.id, `Zonenplan_3D_${heute}_${uhrzeit(Date.now()).replace(":", "")}.png`);
         baustelleAendern(b.id, `3D-Ansicht der Zone abgelegt (${r.name})`, (x) => { x.schritte.zonenplan = { ...x.schritte.zonenplan, dateien: [...(x.schritte.zonenplan?.dateien || []), r] }; });
       }}
+      onPdf={async (plan, bild, bild3D) => herunterladen(await zonenplanPdf(b, plan, bild, bild3D, stamm.firma?.name || "B&B Schadstoffsanierung", b.schritte.luftbilanz?.werte as LuftbilanzWerte | undefined), `Zonenplan_${b.nr || b.name}.pdf`.replace(/[^A-Za-z0-9._-]+/g, "_"))}
       onLuftbilanz={(w) => baustelleAendern(b.id, "Räume, Schleusen, Klappen und UHG aus dem Zonenplan in die Luftbilanz übernommen", (x) => {
         x.schritte.luftbilanz = { werte: w as Record<string, unknown> };
       })} />;
@@ -137,6 +139,7 @@ function SchrittInhalt({ ctx, s }: { ctx: Ctx; s: Schritt }) {
         <section className="karte">
           <DateiListe dateien={d.dateien} />
           {!d.dateien?.length && <p className="mut">Noch keine Datei abgelegt.</p>}
+          {s.id === "zonenplan" && Boolean(d.werte?.plan) && <PdfAusGespeichert b={b} firma={stamm.firma?.name || "B&B Schadstoffsanierung"} />}
           {s.id === "zonenplan" && Boolean(d.werte?.plan) && <div style={{ marginTop: 12 }}><h3>3D-Ansicht</h3><Zone3DAnsicht plan={d.werte!.plan as Zonenplan} /></div>}
           {s.id === "zonenplan" && <div style={{ marginTop: 12 }}><Link className="btn p" href={`/baustelle/schritt?id=${b.id}&s=zonenplan&w=zeichnen`}>{d.werte?.plan ? "Zonenplan bearbeiten" : "Zonenplan zeichnen"}</Link><p className="mut">Zone, 4-Kammer-Schleuse, Materialschleuse, UHG, Klappen, Wasser und Notfall direkt einzeichnen. Oder einen fertigen Plan hochladen.</p></div>}
           <div style={{ marginTop: 12 }}><DateiFeld baustelleId={b.id} label="PDF oder Foto hochladen" onNeu={(r) => setzeSchritt(`${s.titel}: ${r.name} abgelegt`, (x) => { x.schritte[s.id] = { ...x.schritte[s.id], dateien: [...(x.schritte[s.id]?.dateien || []), r], erledigt: { name, zeit: Date.now() } }; })} /></div>
@@ -251,6 +254,26 @@ function Suva({ ctx }: { ctx: Ctx }) {
       <div className="row"><DateiListe dateien={d?.dateien} /><DateiFeld baustelleId={b.id} label="Kopie der Meldung" onNeu={(r) => baustelleAendern(b.id, `Suva-Meldung: ${r.name} abgelegt`, (x) => { x.schritte.suva = { ...x.schritte.suva, dateien: [...(x.schritte.suva?.dateien || []), r] }; })} /></div>
       <button className="btn p" disabled={!datum} onClick={() => { baustelleAendern(b.id, `Suva-Meldung vom ${datumText(datum)} erfasst`, (x) => { x.schritte.suva = { ...x.schritte.suva, werte: { datum, referenz: ref }, erledigt: { name, zeit: Date.now() } }; }); ctx.zurueck(); }}>Speichern</button>
     </section>
+  );
+}
+
+/** Zonenplan-PDF aus den zuletzt gespeicherten Bildern */
+function PdfAusGespeichert({ b, firma }: { b: Baustelle; firma: string }) {
+  const [laedt, setLaedt] = useState(false);
+  const bilder = b.schritte.zonenplan?.dateien?.filter((x) => x.typ.startsWith("image/")) || [];
+  const plan2 = bilder.filter((x) => !x.name.includes("_3D_")).at(-1), plan3 = bilder.filter((x) => x.name.includes("_3D_")).at(-1);
+  if (!plan2) return null;
+  const holen = async (r: DateiRef) => { const u = await dateiUrl(r); return u ? await (await fetch(u)).blob() : null; };
+  return (
+    <div style={{ marginTop: 12 }}>
+      <button className="btn p" disabled={laedt} onClick={async () => {
+        setLaedt(true);
+        try {
+          const a = await holen(plan2), c = plan3 ? await holen(plan3) : null;
+          if (a) herunterladen(await zonenplanPdf(b, b.schritte.zonenplan!.werte!.plan as Zonenplan, a, c, firma, b.schritte.luftbilanz?.werte as LuftbilanzWerte | undefined), `Zonenplan_${b.nr || b.name}.pdf`.replace(/[^A-Za-z0-9._-]+/g, "_"));
+        } finally { setLaedt(false); }
+      }}>{laedt ? "PDF wird erstellt …" : "⬇ Zonenplan als PDF (Plan + 3D)"}</button>
+    </div>
   );
 }
 
