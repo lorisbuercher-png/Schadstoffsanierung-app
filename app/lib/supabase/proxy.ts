@@ -7,7 +7,9 @@ const OEFFENTLICHE_PFADE = ["/login", "/auth/callback", "/auth/auth-code-error"]
 
 export async function sessionAktualisieren(request: NextRequest) {
   if (!istSupabaseKonfiguriert()) {
-    if (process.env.NODE_ENV !== "production" || process.env.BB_PREVIEW_MODE === "true" || OEFFENTLICHE_PFADE.includes(request.nextUrl.pathname)) return NextResponse.next();
+    // Ohne Supabase: Demo-Betrieb (Daten nur im Browser) in Entwicklung, Vercel-Vorschauen oder mit BB_PREVIEW_MODE.
+    // Die Produktion bleibt ohne Einrichtung gesperrt.
+    if (process.env.NODE_ENV !== "production" || process.env.VERCEL_ENV === "preview" || process.env.BB_PREVIEW_MODE === "true" || OEFFENTLICHE_PFADE.includes(request.nextUrl.pathname)) return NextResponse.next();
     const login = request.nextUrl.clone(); login.pathname = "/login"; login.search = "";
     return NextResponse.redirect(login);
   }
