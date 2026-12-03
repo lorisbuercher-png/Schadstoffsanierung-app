@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  dauerText, datumText, instruktionsCode, maskenzeit, NOTFALL, NOTFALL_FELDER, register, tagVon, teamIds, uhrzeit, type LuftbilanzWerte,
+  dauerText, datumText, instruktionsCode, personName, maskenzeit, NOTFALL, NOTFALL_FELDER, register, tagVon, teamIds, uhrzeit, type LuftbilanzWerte,
 } from "../../../lib/v2/ablauf";
 import { useDaten } from "../../../lib/v2/store";
 import { suvaAudit } from "../../../lib/v2/suva";
@@ -127,7 +127,7 @@ function Schleusenlog({ b, stamm, tag, jetzt }: { b: Baustelle; stamm: Stammdate
   const personen = [...new Set(z.map((x) => x.mitarbeiter))];
   return (
     <table className="tab"><thead><tr><th>Name</th><th>Ein / Aus</th><th style={{ textAlign: "right" }}>Maske total</th></tr></thead><tbody>
-      {personen.map((p) => <tr key={p}><td>{stamm.mitarbeiter[p]?.name || p}</td><td>{z.filter((x) => x.mitarbeiter === p).map((x) => `${x.typ === "ein" ? "▶" : "■"} ${uhrzeit(x.zeit)}`).join("  ")}</td><td style={{ textAlign: "right", whiteSpace: "nowrap" }}>{dauerText(maskenzeit(b, p, Math.min(ende, jetzt)).total)}</td></tr>)}
+      {personen.map((p) => <tr key={p}><td>{personName(b, stamm, p)}</td><td>{z.filter((x) => x.mitarbeiter === p).map((x) => `${x.typ === "ein" ? "▶" : "■"} ${uhrzeit(x.zeit)}`).join("  ")}</td><td style={{ textAlign: "right", whiteSpace: "nowrap" }}>{dauerText(maskenzeit(b, p, Math.min(ende, jetzt)).total)}</td></tr>)}
     </tbody></table>
   );
 }

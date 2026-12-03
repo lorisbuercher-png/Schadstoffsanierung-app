@@ -236,3 +236,27 @@ label.feld { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: 
 .btn.loesch { background: #ff3b30; color: #fff; border-color: #ff3b30; }
 .zonen-3d { width: 100%; height: min(70vh, 720px); border-radius: 12px; overflow: hidden; touch-action: none; }
 .zonen-3d canvas { display: block; }
+
+/* Schleuse */
+.schleuse-kopf { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
+.zaehler { background: rgba(255, 255, 255, .85); border-radius: 16px; padding: 10px 16px; min-width: 110px; display: grid; border: 1px solid var(--line); }
+.zaehler b { font-size: 30px; line-height: 1.1; } .zaehler span { font-size: 13px; color: var(--mut); }
+.zaehler.rot b { color: #ff3b30; } .zaehler.gruen b { color: #248a3d; }
+.schleuse-kopf .btn.loesch { margin-left: auto; align-self: center; }
+.personen { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.person { background: #fff; border-radius: 16px; padding: 14px; display: grid; gap: 8px; border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(0, 0, 0, .05); }
+.person.drin { border: 2px solid #ff3b30; background: #fff7f6; }
+.person.drin.gelb { border-color: #ff9500; background: #fff9f0; }
+.person.drin.rot { animation: blinken 1.2s ease-in-out infinite alternate; }
+@keyframes blinken { from { background: #fff7f6; } to { background: #ffd9d6; } }
+.person.bereit { border-color: rgba(52, 199, 89, .5); }
+.person.gesperrt { opacity: .9; }
+.person-kopf { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.person-kopf b { font-size: 17px; }
+.person .uhr { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.person .uhr small { font-size: 13px; font-weight: 500; color: var(--mut); }
+.person .btn.gross { min-height: 48px; font-size: 16px; width: 100%; justify-content: center; }
+.mbalken { position: relative; height: 22px; background: var(--fill); border-radius: 8px; overflow: hidden; }
+.mbalken i { position: absolute; inset: 0 auto 0 0; border-radius: 8px; }
+.mbalken span { position: relative; font-size: 12px; font-weight: 600; padding-left: 8px; line-height: 22px; }
+.bs.fertig { opacity: .85; }

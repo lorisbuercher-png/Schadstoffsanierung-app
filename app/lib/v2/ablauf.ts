@@ -297,6 +297,23 @@ export function zutrittSperren(b: Baustelle, stamm: Stammdaten, mid: string, jet
   return s;
 }
 
+/** Name einer Person in der Schleuse (Mitarbeiter oder Besuch) */
+export function personName(b: Baustelle, stamm: Stammdaten, id: string) {
+  if (stamm.mitarbeiter[id]) return stamm.mitarbeiter[id].name;
+  const g = Object.values(b.zutritte).find((z) => z.mitarbeiter === id && z.gast)?.gast;
+  return g ? `${g.name}${g.firma ? ` (${g.firma})` : ""}` : id;
+}
+/** Besuch darf nur bei freigegebener Zone, Tagescheck und genügend Unterdruck hinein */
+export function gastSperren(b: Baustelle, stamm: Stammdaten, jetzt: number): string[] {
+  const heute = tagVon(jetzt), p = aktuellePhase(b, stamm, heute), r: string[] = [];
+  if (p !== PHASE_SANIERUNG) return ["Zone ist nicht freigegeben"];
+  if (b.tage[heute]?.abschluss) r.push("Arbeitstag ist abgeschlossen");
+  if (!checklisteOk(b.tage[heute]?.tagescheck, "TC")) r.push("Tagescheck heute noch nicht freigegeben");
+  const m = letzteMessung(b, jetzt);
+  if (!m || m.pa < GRENZEN.unterdruckMin) r.push(`Unterdruck unter ${GRENZEN.unterdruckMin} Pa oder nicht gemessen`);
+  return r;
+}
+
 export function tagesabschlussSperren(b: Baustelle, jetzt: number, journal: string) {
   const tag = b.tage[tagVon(jetzt)], r: string[] = [];
   if (!checklisteOk(tag?.tagescheck, "TC")) r.push("Tagescheck ist nicht freigegeben");

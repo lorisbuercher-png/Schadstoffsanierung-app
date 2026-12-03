@@ -3,13 +3,14 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import {
-  aktuellePhase, checklisteOk, datumText, dauerText, GRENZEN, inDerZone, letzteMessung, maskenzeit, naechsterSchritt, NOTFALL, offeneMaengel,
-  PHASE_SANIERUNG, PHASEN, register, schrittErledigt, tagesabschlussSperren, tagVon, teamIds, uhrzeit, zutrittSperren,
+  aktuellePhase, checklisteOk, datumText, GRENZEN, inDerZone, letzteMessung, naechsterSchritt, NOTFALL, offeneMaengel,
+  PHASE_SANIERUNG, PHASEN, register, schrittErledigt, tagesabschlussSperren, tagVon, uhrzeit,
 } from "../../lib/v2/ablauf";
 import { baustelleAendern, useDaten } from "../../lib/v2/store";
 import type { Baustelle, DateiRef, Stammdaten } from "../../lib/v2/typen";
 import { DateiFeld, DateiListe } from "../../components/v2/Dateien";
 import { useJetzt } from "../../components/v2/hooks";
+import Schleuse from "../../components/v2/Schleuse";
 import Route from "../../components/v2/Route";
 
 function BaustellePageInhalt() {
@@ -130,11 +131,6 @@ function Heute({ b, stamm, jetzt, name }: { b: Baustelle; stamm: Stammdaten; jet
     });
     setPa("");
   }
-  function buchen(mid: string, typ: "ein" | "aus") {
-    baustelleAendern(b.id, `${stamm.mitarbeiter[mid]?.name} ${typ === "ein" ? "eingeschleust" : "ausgeschleust"}`, (x) => {
-      x.zutritte[crypto.randomUUID()] = { mitarbeiter: mid, typ, zeit: Date.now(), name };
-    });
-  }
   function abschliessen() {
     const r = tagesabschlussSperren(b, jetzt, journal);
     if (r.length) return setHinweis(r.join(" · "));
@@ -164,28 +160,8 @@ function Heute({ b, stamm, jetzt, name }: { b: Baustelle; stamm: Stammdaten; jet
         </div>
       </div>
       <div className="kachel" style={{ marginTop: 12 }}>
-        <h3>3 · Schleuse: Ein- und Austritt</h3>
-        {teamIds(b).map((mid) => {
-          const mz = maskenzeit(b, mid, jetzt), drin = mz.seit !== null, sperren = zutrittSperren(b, stamm, mid, jetzt), psaOk = checklisteOk(b.psa[heute]?.[mid], "PSA");
-          const lang = drin && jetzt - mz.seit! >= GRENZEN.maskeAmStueckMs;
-          return (
-            <div className="zeile" key={mid} style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
-              <div>
-                <b>{stamm.mitarbeiter[mid]?.name || mid}</b>
-                <small>{drin ? <span className={lang ? "warn" : ""}>In der Zone seit {uhrzeit(mz.seit!)} · {dauerText(jetzt - mz.seit!)}{lang ? " – 3 h am Stück: Pause!" : ""}</span>
-                  : <>Maske heute {dauerText(mz.total)}{sperren.filter((s) => s.aktion !== "psa").slice(0, 1).map((s) => <span key={s.text} className="warn"> · {s.text}</span>)}</>}</small>
-              </div>
-              <div className="row">
-                {drin ? <button className="btn dk" onClick={() => buchen(mid, "aus")}>Aus</button> : <>
-                  {!psaOk && <Link className="btn" href={`/baustelle/schritt?id=${b.id}&s=psa&w=${mid}`}>PSA prüfen</Link>}
-                  {!instruiertOk(sperren) && <Link className="btn" href={`/baustelle/schritt?id=${b.id}&s=instruktion`}>Instruktion</Link>}
-                  <button className="btn p" disabled={sperren.length > 0} onClick={() => buchen(mid, "ein")}>Ein</button>
-                </>}
-              </div>
-            </div>
-          );
-        })}
-        <small className="mut">Zutritt nur mit Tagescheck, Unterdruck ab {GRENZEN.unterdruckMin} Pa, Instruktion und PSA-Kontrolle des Tages.</small>
+        <h3>3 · Schleuse: Ein- und Ausschleusen</h3>
+        <Schleuse b={b} stamm={stamm} jetzt={jetzt} name={name} />
       </div>
       <div className="kachel" style={{ marginTop: 12 }}>
         <h3>4 · Tagesabschluss</h3>
@@ -197,7 +173,6 @@ function Heute({ b, stamm, jetzt, name }: { b: Baustelle; stamm: Stammdaten; jet
     </section>
   );
 }
-const instruiertOk = (s: { aktion?: string }[]) => !s.some((x) => x.aktion === "instruktion");
 
 function Maengel({ b, name }: { b: Baustelle; name: string }) {
   const offen = offeneMaengel(b);

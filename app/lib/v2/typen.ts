@@ -27,7 +27,13 @@ export type Mangel = {
 };
 
 export type Messung = { zeit: number; pa: number; name: string; pause?: boolean };
-export type Zutritt = { mitarbeiter: string; typ: "ein" | "aus"; zeit: number; name: string };
+export type Zutritt = {
+  mitarbeiter: string; typ: "ein" | "aus"; zeit: number; name: string;
+  /** Besuch (Fachbauleitung, Suva, Bauherr …): Name statt Mitarbeiter-ID */
+  gast?: { name: string; firma?: string };
+  /** z. B. «Alarm / Evakuierung» oder «Feierabend» bei «Alle ausschleusen» */
+  grund?: string;
+};
 
 export type Arbeitstag = {
   tagescheck?: Checkliste;
