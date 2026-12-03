@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { luftbilanzRechnen, type LuftbilanzWerte } from "../../lib/v2/ablauf";
-import { dateiUrl } from "../../lib/v2/dateien";
+import { dateiSpeichern, dateiUrl } from "../../lib/v2/dateien";
+import { pdfSeiteAlsBild, PT_IN_M } from "../../lib/v2/pdfbild";
 import type { DateiRef } from "../../lib/v2/typen";
 import {
   flaeche, grenzen, luftbilanzAusPlan, mitte, rechteckPunkte, runde, skalieren, SYMBOLE, verschieben,
   type Element, type P, type SymbolTyp, type Zonenplan,
 } from "../../lib/v2/zonenplan";
-import { DateiFeld } from "./Dateien";
 
 type Werkzeug = "auswahl" | "rechteck" | "vieleck" | "pfeil" | "text" | "massstab" | SymbolTyp;
 const raster = (n: number) => Math.round(n * 10) / 10;
@@ -30,6 +30,9 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
   const [bgUrl, setBgUrl] = useState<string | null>(null);
   const [massLaenge, setMassLaenge] = useState("");
   const [status, setStatus] = useState("");
+  const [pdf, setPdf] = useState<{ datei: Blob; name: string; seite: number; seiten: number; vorschau: string; blob: Blob; ptB: number; ptH: number } | null>(null);
+  const [planMassstab, setPlanMassstab] = useState("100");
+  const [laedt, setLaedt] = useState(false);
   const svg = useRef<SVGSVGElement>(null);
   const zug = useRef<{ art: "verschieben" | "pan" | "rechteck"; start: P; id?: string; ansicht?: typeof ansicht } | null>(null);
 
@@ -137,6 +140,36 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
     img.src = u;
   }
 
+  async function grundrissDatei(f: File) {
+    setLaedt(true); setStatus("");
+    try {
+      if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) await pdfSeite(f, f.name, 1);
+      else await hintergrund(await dateiSpeichern(f, baustelleId));
+    } catch { setStatus("Die Datei konnte nicht gelesen werden. Ist es ein PDF oder ein Bild?"); }
+    finally { setLaedt(false); }
+  }
+  async function pdfSeite(datei: Blob, name: string, seite: number) {
+    setLaedt(true);
+    try {
+      const r = await pdfSeiteAlsBild(datei, seite);
+      if (pdf?.vorschau) URL.revokeObjectURL(pdf.vorschau);
+      setPdf({ datei, name, seite: r.seite, seiten: r.seiten, vorschau: URL.createObjectURL(r.blob), blob: r.blob, ptB: r.ptB, ptH: r.ptH });
+    } finally { setLaedt(false); }
+  }
+  async function pdfUebernehmen(mitMassstab: boolean) {
+    if (!pdf) return;
+    const m = Number(planMassstab.replace(/^1:/, ""));
+    const ref = await dateiSpeichern(pdf.blob, baustelleId, `Grundriss_${pdf.name.replace(/\.pdf$/i, "")}_S${pdf.seite}.jpg`);
+    URL.revokeObjectURL(pdf.vorschau); setPdf(null);
+    if (mitMassstab && m > 0) {
+      const bgB = pdf.ptB * PT_IN_M * m, bgH = pdf.ptH * PT_IN_M * m;
+      aendern({ ...plan, hintergrund: ref, bgB, bgH, massstabGesetzt: true });
+      setAnsicht({ x: -1, y: -1, b: bgB + 2 + LEGENDE_B, h: bgH + 2 });
+      setWz("rechteck");
+      setStatus(`Grundriss im Massstab 1:${m} übernommen. Kontrolle: Mit «📏 Massstab» eine bemasste Wand nachmessen.`);
+    } else await hintergrund(ref);
+  }
+
   function massstabUebernehmen() {
     const m = Number(massLaenge.replace(",", "."));
     if (entwurf.length !== 2 || !(m > 0)) return;
@@ -205,11 +238,35 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
         <div className="row" style={{ marginTop: 10 }}>
           <button className="btn" onClick={() => zoom(0.8)}>＋</button><button className="btn" onClick={() => zoom(1.25)}>－</button><button className="btn" onClick={alles}>Alles zeigen</button>
           <button className="btn" disabled={!verlauf.length} onClick={zurueck}>↶ Rückgängig</button>
-          <DateiFeld baustelleId={baustelleId} label={plan.hintergrund ? "Anderer Grundriss" : "Grundriss als Bild"} accept="image/*" onNeu={(r) => void hintergrund(r)} />
+          <label className="btn p" style={{ cursor: "pointer" }}>
+            {laedt ? "Wird geladen …" : plan.hintergrund ? "Anderer Grundriss (PDF / Bild)" : "Grundriss einfügen (PDF / Bild)"}
+            <input type="file" accept="application/pdf,image/*" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void grundrissDatei(f); }} />
+          </label>
           {plan.hintergrund && <button className="btn" onClick={() => aendern({ ...plan, hintergrund: undefined, bgB: undefined, bgH: undefined })}>Grundriss entfernen</button>}
         </div>
       </div>
 
+      {pdf && (
+        <div className="karte stack" style={{ margin: "10px 0" }}>
+          <h3 style={{ margin: 0 }}>Grundriss aus PDF</h3>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={pdf.vorschau} alt="Vorschau Grundriss" style={{ maxHeight: 320, objectFit: "contain", background: "#fff", border: "1px solid var(--line)", borderRadius: 12 }} />
+          <div className="row">
+            {pdf.seiten > 1 && <>
+              <button className="btn" disabled={pdf.seite <= 1 || laedt} onClick={() => void pdfSeite(pdf.datei, pdf.name, pdf.seite - 1)}>◀</button>
+              <span>Seite {pdf.seite} von {pdf.seiten}</span>
+              <button className="btn" disabled={pdf.seite >= pdf.seiten || laedt} onClick={() => void pdfSeite(pdf.datei, pdf.name, pdf.seite + 1)}>▶</button>
+            </>}
+            <label className="feld" style={{ width: 170 }}>Planmassstab 1:<input type="number" inputMode="numeric" value={planMassstab} onChange={(e) => setPlanMassstab(e.target.value)} /></label>
+          </div>
+          <p className="mut" style={{ margin: 0 }}>Der Massstab steht meist im Planstempel (z. B. 1:100 oder 1:50). Gilt nur, wenn der Plan in Originalgrösse als PDF gespeichert wurde, nicht bei Scans.</p>
+          <div className="row">
+            <button className="btn p" disabled={laedt} onClick={() => void pdfUebernehmen(true)}>Mit Massstab 1:{planMassstab || "?"} übernehmen</button>
+            <button className="btn" disabled={laedt} onClick={() => void pdfUebernehmen(false)}>Ohne Massstab (selbst nachmessen)</button>
+            <button className="btn" onClick={() => { URL.revokeObjectURL(pdf.vorschau); setPdf(null); }}>Abbrechen</button>
+          </div>
+        </div>
+      )}
       {(status || wz === "vieleck" || wz === "massstab") && (
         <div className="karte grau" style={{ margin: "10px 0" }}>
           {wz === "vieleck" && <p style={{ margin: 0 }}>Ecken nacheinander antippen. Zum Schliessen den ersten Punkt antippen {entwurf.length >= 3 && <button className="btn p" onClick={() => zoneSchliessen(entwurf)}>Zone schliessen</button>}</p>}
