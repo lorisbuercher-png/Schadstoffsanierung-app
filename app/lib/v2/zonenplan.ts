@@ -120,3 +120,21 @@ export function grenzen(plan: Zonenplan) {
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
   return { x: Math.min(...xs) - 1, y: Math.min(...ys) - 1, b: Math.max(...xs) - Math.min(...xs) + 2, h: Math.max(...ys) - Math.min(...ys) + 2 };
 }
+
+/** Breite der Legende rechts im Planbild (m) */
+export const LEGENDE_B = 7.5;
+/** Ausschnitt (in Metern), den das gespeicherte Planbild zeigt */
+export function bildBox(plan: Zonenplan) { const g = grenzen(plan); return { ...g, b: g.b + LEGENDE_B }; }
+/** Bereich der gezeichneten Elemente mit Rand (m) – für den massstäblichen Ausschnitt */
+export function elementBereich(plan: Zonenplan, rand = 2) {
+  const pts: P[] = plan.elemente.flatMap((e) => e.typ === "zone" ? e.punkte : e.typ === "pfeil" ? [e.von, e.nach]
+    : e.typ === "symbol" ? [{ x: e.x - SYMBOLE[e.art].b, y: e.y - SYMBOLE[e.art].b }, { x: e.x + SYMBOLE[e.art].b, y: e.y + SYMBOLE[e.art].b }] : [{ x: e.x, y: e.y }]);
+  if (!pts.length) return null;
+  const xs = pts.map((q) => q.x), ys = pts.map((q) => q.y);
+  return { x: Math.min(...xs) - rand, y: Math.min(...ys) - rand, b: Math.max(...xs) - Math.min(...xs) + 2 * rand, h: Math.max(...ys) - Math.min(...ys) + 2 * rand };
+}
+/** Normmassstab wählen: gewünschter (meist 1:100) oder der nächstgrössere, damit der Bereich aufs Blatt passt */
+export function passenderMassstab(bereichB: number, bereichH: number, platzMmB: number, platzMmH: number, wunsch = 100) {
+  const reihe = [50, 100, 200, 250, 500, 1000].filter((m) => m >= Math.min(wunsch, 100));
+  return reihe.find((m) => (bereichB * 1000) / m <= platzMmB && (bereichH * 1000) / m <= platzMmH) ?? null;
+}
