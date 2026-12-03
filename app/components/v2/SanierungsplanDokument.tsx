@@ -8,7 +8,7 @@ import { DateiLink } from "./Dateien";
 export default function SanierungsplanDokument({ b, stamm, p }: { b: Baustelle; stamm: Stammdaten; p: SanPlan }) {
   const team = teamListe(b, stamm);
   const kontakte = Object.values(b.kontakte || {}).sort((x, y) => idx(x.rolle) - idx(y.rolle));
-  const zonenbild = b.schritte.zonenplan?.dateien?.filter((d) => d.typ.startsWith("image/")).at(-1);
+  const zonenbild = b.schritte.zonenplan?.dateien?.filter((d) => d.typ.startsWith("image/") && !d.name.includes("_3D_")).at(-1);
   const lb = luftbilanzKurz(b);
   const n = b.notfallkonzept || {};
   return (

@@ -15,6 +15,7 @@ import ChecklisteEditor from "../../../components/v2/Checkliste";
 import { DateiFeld, DateiLink, DateiListe } from "../../../components/v2/Dateien";
 import LuftbilanzRechner from "../../../components/v2/Luftbilanz";
 import ZonenEditor from "../../../components/v2/ZonenEditor";
+import { Zone3DAnsicht } from "../../../components/v2/Zone3D";
 import { leererPlan, type Zonenplan } from "../../../lib/v2/zonenplan";
 import Unterschrift, { type UnterschriftRef } from "../../../components/v2/Unterschrift";
 import { useJetzt } from "../../../components/v2/hooks";
@@ -52,11 +53,17 @@ function SchrittPageInhalt() {
   } else if (art === "zonenplan" && mid === "zeichnen") {
     titel = "Zonenplan zeichnen";
     inhalt = <ZonenEditor baustelleId={b.id} start={(b.schritte.zonenplan?.werte?.plan as Zonenplan | undefined) || leererPlan()} luftbilanz={b.schritte.luftbilanz?.werte as LuftbilanzWerte | undefined}
-      onSpeichern={async (plan, bild) => {
-        const r = await dateiSpeichern(bild, b.id, `Zonenplan_${heute}_${uhrzeit(Date.now()).replace(":", "")}.png`);
-        baustelleAendern(b.id, `Zonenplan gezeichnet und gespeichert (${r.name})`, (x) => {
-          x.schritte.zonenplan = { ...x.schritte.zonenplan, werte: { ...x.schritte.zonenplan?.werte, plan }, dateien: [...(x.schritte.zonenplan?.dateien || []), r], erledigt: { name: benutzer.name, zeit: Date.now() } };
+      onSpeichern={async (plan, bild, bild3D) => {
+        const zeit = `${heute}_${uhrzeit(Date.now()).replace(":", "")}`;
+        const r = await dateiSpeichern(bild, b.id, `Zonenplan_${zeit}.png`);
+        const r3 = bild3D ? await dateiSpeichern(bild3D, b.id, `Zonenplan_3D_${zeit}.png`) : null;
+        baustelleAendern(b.id, `Zonenplan gezeichnet und gespeichert (${r.name}${r3 ? ", mit 3D-Ansicht" : ""})`, (x) => {
+          x.schritte.zonenplan = { ...x.schritte.zonenplan, werte: { ...x.schritte.zonenplan?.werte, plan }, dateien: [...(x.schritte.zonenplan?.dateien || []), r, ...(r3 ? [r3] : [])], erledigt: { name: benutzer.name, zeit: Date.now() } };
         });
+      }}
+      onBild3D={async (bild) => {
+        const r = await dateiSpeichern(bild, b.id, `Zonenplan_3D_${heute}_${uhrzeit(Date.now()).replace(":", "")}.png`);
+        baustelleAendern(b.id, `3D-Ansicht der Zone abgelegt (${r.name})`, (x) => { x.schritte.zonenplan = { ...x.schritte.zonenplan, dateien: [...(x.schritte.zonenplan?.dateien || []), r] }; });
       }}
       onLuftbilanz={(w) => baustelleAendern(b.id, "Räume, Schleusen, Klappen und UHG aus dem Zonenplan in die Luftbilanz übernommen", (x) => {
         x.schritte.luftbilanz = { werte: w as Record<string, unknown> };
@@ -130,6 +137,7 @@ function SchrittInhalt({ ctx, s }: { ctx: Ctx; s: Schritt }) {
         <section className="karte">
           <DateiListe dateien={d.dateien} />
           {!d.dateien?.length && <p className="mut">Noch keine Datei abgelegt.</p>}
+          {s.id === "zonenplan" && Boolean(d.werte?.plan) && <div style={{ marginTop: 12 }}><h3>3D-Ansicht</h3><Zone3DAnsicht plan={d.werte!.plan as Zonenplan} /></div>}
           {s.id === "zonenplan" && <div style={{ marginTop: 12 }}><Link className="btn p" href={`/baustelle/schritt?id=${b.id}&s=zonenplan&w=zeichnen`}>{d.werte?.plan ? "Zonenplan bearbeiten" : "Zonenplan zeichnen"}</Link><p className="mut">Zone, 4-Kammer-Schleuse, Materialschleuse, UHG, Klappen, Wasser und Notfall direkt einzeichnen. Oder einen fertigen Plan hochladen.</p></div>}
           <div style={{ marginTop: 12 }}><DateiFeld baustelleId={b.id} label="PDF oder Foto hochladen" onNeu={(r) => setzeSchritt(`${s.titel}: ${r.name} abgelegt`, (x) => { x.schritte[s.id] = { ...x.schritte[s.id], dateien: [...(x.schritte[s.id]?.dateien || []), r], erledigt: { name, zeit: Date.now() } }; })} /></div>
         </section>

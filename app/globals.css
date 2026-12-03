@@ -234,3 +234,5 @@ label.feld { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: 
 .chipwahl.notiz { border-style: dashed; color: var(--mut); background: none; }
 .sanplan h3 { margin-top: 22px; } .sanplan h4 { margin: 14px 0 6px; } .sanplan .tab th { font-weight: 600; }
 .btn.loesch { background: #ff3b30; color: #fff; border-color: #ff3b30; }
+.zonen-3d { width: 100%; height: min(70vh, 720px); border-radius: 12px; overflow: hidden; touch-action: none; }
+.zonen-3d canvas { display: block; }

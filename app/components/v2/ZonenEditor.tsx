@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { luftbilanzRechnen, type LuftbilanzWerte } from "../../lib/v2/ablauf";
 import { dateiSpeichern, dateiUrl } from "../../lib/v2/dateien";
 import { pdfSeiteAlsBild, PT_IN_M } from "../../lib/v2/pdfbild";
+import Zone3D, { zone3DBild } from "./Zone3D";
 import type { DateiRef } from "../../lib/v2/typen";
 import {
   flaeche, grenzen, luftbilanzAusPlan, mitte, rechteckPunkte, runde, skalieren, SYMBOLE, verschieben,
@@ -15,9 +16,9 @@ const neueId = () => crypto.randomUUID().slice(0, 8);
 const LEGENDE_B = 7.5;
 
 /** Zonenplan zeichnen: Grundriss als Hintergrund, Zone, Schleusen, UHG, Klappen, Wasser, Notfall. */
-export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeichern, onLuftbilanz }: {
-  baustelleId: string; start: Zonenplan; luftbilanz?: LuftbilanzWerte;
-  onSpeichern: (plan: Zonenplan, bild: Blob) => Promise<void> | void;
+export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeichern, onLuftbilanz, onBild3D }: {
+  baustelleId: string; start: Zonenplan; luftbilanz?: LuftbilanzWerte; onBild3D?: (b: Blob) => void;
+  onSpeichern: (plan: Zonenplan, bild: Blob, bild3D: Blob | null) => Promise<void> | void;
   onLuftbilanz: (werte: LuftbilanzWerte) => void;
 }) {
   const [plan, setPlan] = useState<Zonenplan>(() => structuredClone(start));
@@ -33,6 +34,7 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
   const [pdf, setPdf] = useState<{ datei: Blob; name: string; seite: number; seiten: number; vorschau: string; blob: Blob; ptB: number; ptH: number } | null>(null);
   const [planMassstab, setPlanMassstab] = useState("100");
   const [laedt, setLaedt] = useState(false);
+  const [dreiD, setDreiD] = useState(false);
   const svg = useRef<SVGSVGElement>(null);
   const zug = useRef<{ art: "verschieben" | "pan" | "rechteck"; start: P; id?: string; ansicht?: typeof ansicht } | null>(null);
 
@@ -207,7 +209,7 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
 
   async function speichern() {
     setStatus("Wird gespeichert …");
-    try { await onSpeichern(plan, await alsBild()); setStatus("Gespeichert. Das Bild liegt im Register 2."); }
+    try { await onSpeichern(plan, await alsBild(), await zone3DBild(plan, bgUrl)); setStatus("Gespeichert: Plan und 3D-Ansicht liegen im Register 2."); }
     catch { setStatus("Speichern fehlgeschlagen. Bitte erneut versuchen."); }
   }
 
@@ -226,6 +228,7 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
     <div className="zonen">
       <div className="zonen-werkzeuge karte">
         <div className="row">{knopf("auswahl", "✋ Auswahl")}{knopf("rechteck", "▭ Zone Rechteck")}{knopf("vieleck", "⬠ Zone Vieleck")}{knopf("pfeil", "→ Luftstrom")}{knopf("text", "T Text")}{knopf("massstab", "📏 Massstab")}
+          <button className={`btn${dreiD ? " p" : ""}`} onClick={() => { setDreiD(!dreiD); setSel(null); setEntwurf([]); }}>{dreiD ? "✏️ Zurück zum Zeichnen" : "🧊 3D-Ansicht"}</button>
           <button className={`btn${wz === "radierer" ? " loesch" : ""}`} onClick={() => werkzeug("radierer")}>🧽 Radierer</button>
           {sel && <button className="btn loesch" onClick={() => loeschen(sel)}>🗑 Auswahl löschen</button>}</div>
         {gruppen.map((gr) => (
@@ -281,7 +284,8 @@ export default function ZonenEditor({ baustelleId, start, luftbilanz, onSpeicher
       )}
       {plan.hintergrund && !plan.massstabGesetzt && wz !== "massstab" && <p className="warn">Massstab noch nicht gesetzt: Flächen und Luftbilanz stimmen erst danach.</p>}
 
-      <div className="zonen-flaeche">
+      {dreiD && <div className="zonen-flaeche" style={{ padding: 10 }}><Zone3D plan={plan} bgUrl={bgUrl} onBild={onBild3D && ((b) => { onBild3D(b); setStatus("3D-Bild im Ordner (Register 2) abgelegt."); })} /></div>}
+      <div className="zonen-flaeche" style={dreiD ? { display: "none" } : undefined}>
         <svg ref={svg} fontFamily="-apple-system, Helvetica, Arial, sans-serif" viewBox={`${ansicht.x} ${ansicht.y} ${ansicht.b} ${ansicht.h}`} preserveAspectRatio="xMidYMid meet"
           style={{ touchAction: "none", cursor: wz === "auswahl" ? "grab" : wz === "radierer" ? "not-allowed" : "crosshair" }}
           onPointerDown={(e) => unten(e)} onPointerMove={bewegen} onPointerUp={oben} onPointerLeave={() => setMaus(null)}>

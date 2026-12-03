@@ -49,7 +49,7 @@ function OrdnerPageInhalt() {
       </section>
 
       {sec(1, <>{b.schritte.sanierungsplan?.werte?.sanplanSigniert ? <SanierungsplanDokument b={b} stamm={stamm} p={b.schritte.sanierungsplan.werte.sanplanSigniert as SanPlan} /> : null}{datei("sanierungsplan")}<ChecklisteAnzeige code="AS6" cl={b.checklisten.AS6} /></>)}
-      {sec(2, <>{(() => { const bild = b.schritte.zonenplan?.dateien?.filter((d) => d.typ.startsWith("image/")).at(-1); return bild ? <span className="plan-bild"><DateiLink r={bild} gross /></span> : null; })()}{datei("zonenplan")}</>)}
+      {sec(2, <>{(() => { const bild = b.schritte.zonenplan?.dateien?.filter((d) => d.typ.startsWith("image/") && !d.name.includes("_3D_")).at(-1); const d3 = b.schritte.zonenplan?.dateien?.filter((d) => d.name.includes("_3D_")).at(-1); return <>{bild && <span className="plan-bild"><DateiLink r={bild} gross /></span>}{d3 && <><h3>3D-Ansicht</h3><span className="plan-bild"><DateiLink r={d3} gross /></span></>}</>; })()}{datei("zonenplan")}</>)}
       {sec(3, b.schritte.luftbilanz?.werte ? <LuftbilanzRechner nurLesen start={b.schritte.luftbilanz.werte as LuftbilanzWerte} /> : <p className="mut">Nicht gerechnet.</p>)}
       {sec(4, <>{datei("diagnose")}<ChecklisteAnzeige code="AS1" cl={b.checklisten.AS1} /><ChecklisteAnzeige code="AS8" cl={b.checklisten.AS8} /></>)}
       {sec(5, <><Bestaetigt b={b} id="zone" titel="Zone, Schleusen und UHG aufgebaut" /><Bestaetigt b={b} id="rauchtest" titel="Rauch- oder Nebeltest" /><ChecklisteAnzeige code="AS2" cl={b.checklisten.AS2} /></>)}
