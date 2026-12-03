@@ -257,3 +257,10 @@ test('Zonenplan: Fläche, Räume und Luftbilanz aus dem Plan', () => {
   const s = Z.skalieren(plan, 2);
   assert.equal(Z.flaeche(s.elemente[0].punkte), 320);
 });
+
+test('Baustellennummer: Kürzel, Jahr und laufende Nummer', () => {
+  assert.equal(A.naechsteNummer([], 'BB', 2026), 'BB-2026-001');
+  assert.equal(A.naechsteNummer(['BB-2026-001', 'BB-2026-007', 'BB-2025-044', 'B-2026-099'], 'BB', 2026), 'BB-2026-008');
+  assert.equal(A.naechsteNummer(['BB-2026-012'], 'BB', 2027), 'BB-2027-001');
+  assert.equal(A.naechsteNummer(['AS-2026-003'], 'as', 2026), 'AS-2026-004');
+});

@@ -23,6 +23,7 @@ export default function Stammdaten() {
         <h2>Firma</h2>
         <div className="felder" style={{ marginTop: 10 }}>
           <label className="feld">Name<input type="text" defaultValue={firma.name} onBlur={(e) => stammAendern((s) => { s.firma = { ...firma, name: e.target.value }; })} /></label>
+          <label className="feld">Kürzel Baustellennummer (Buchstaben)<input type="text" maxLength={5} defaultValue={firma.nrKuerzel || "BB"} onBlur={(e) => stammAendern((s) => { s.firma = { ...firma, nrKuerzel: e.target.value.toUpperCase().replace(/[^A-Z]/g, "") || "BB" }; })} /></label>
           <label className="feld">Suva-Anerkennung Nr.<input type="text" defaultValue={firma.suvaAnerkennung} onBlur={(e) => stammAendern((s) => { s.firma = { ...firma, suvaAnerkennung: e.target.value }; })} /></label>
           <label className="feld">Gültig bis<input type="date" defaultValue={firma.anerkennungBis} onChange={(e) => stammAendern((s) => { s.firma = { ...firma, anerkennungBis: e.target.value }; })} /></label>
         </div>

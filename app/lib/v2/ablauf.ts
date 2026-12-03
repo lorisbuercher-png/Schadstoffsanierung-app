@@ -355,6 +355,14 @@ export function register(b: Baustelle, stamm: Stammdaten, heute: string) {
   ];
 }
 
+/** Nächste freie Baustellennummer: KÜRZEL-JAHR-001, -002 … (zählt pro Jahr weiter) */
+export function naechsteNummer(nummern: string[], kuerzel: string, jahr: number) {
+  const k = (kuerzel || "BB").toUpperCase().replace(/[^A-Z]/g, "") || "BB";
+  const muster = new RegExp(`^${k}-${jahr}-(\\d+)$`);
+  const max = nummern.reduce((m, n) => { const t = n.trim().toUpperCase().match(muster); return t ? Math.max(m, Number(t[1])) : m; }, 0);
+  return `${k}-${jahr}-${String(max + 1).padStart(3, "0")}`;
+}
+
 export function neueBaustelle(id: string, kopf: Pick<Baustelle, "nr" | "name" | "adresse" | "ort" | "start" | "art"> & Partial<Baustelle>, zeit: number): Baustelle {
   return { team: {}, geraete: {}, schritte: {}, checklisten: {}, instruktionen: {}, tage: {}, psa: {}, zutritte: {}, maengel: {}, belege: {}, verlauf: {}, angelegt: zeit, ...kopf, id };
 }

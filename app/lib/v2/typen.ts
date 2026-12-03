@@ -103,7 +103,7 @@ export type Mitarbeiter = {
 
 export type Geraet = { id: string; name: string; typ: "UHG" | "Sauger" | "Messgerät" | "Anderes"; nr: string; revisionBis?: string; leistung?: number };
 
-export type Firma = { name: string; suvaAnerkennung?: string; anerkennungBis?: string };
+export type Firma = { name: string; suvaAnerkennung?: string; anerkennungBis?: string; /** Buchstaben vor der Baustellennummer, z. B. «BB» */ nrKuerzel?: string };
 export type Stammdaten = { firma?: Firma; mitarbeiter: Record<string, Mitarbeiter>; geraete: Record<string, Geraet> };
 export type AuditEintrag = { status: "erfuellt" | "nicht" | "na"; notiz?: string; unterschrift: Unterschrift };
 
