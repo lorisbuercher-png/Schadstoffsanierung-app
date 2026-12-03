@@ -18,13 +18,13 @@ export default function BaustellePage() {
   const jetzt = useJetzt(), heute = tagVon(jetzt);
   const b = baustellen.find((x) => x.id === id);
   const [auswahl, setAuswahl] = useState<number | null>(null);
-  if (!b) return <main className="seite"><Link className="zurueck" href="/">← Baustellen</Link><h1>Baustelle nicht gefunden</h1></main>;
+  if (!b) return <main className="seite"><Link className="zurueck" href="/">‹ Baustellen</Link><h1>Baustelle nicht gefunden</h1></main>;
   const p = aktuellePhase(b, stamm, heute), sel = auswahl ?? Math.min(p, PHASEN.length - 1);
   const z = inDerZone(b, jetzt), krit = offeneMaengel(b).some(([, m]) => m.kritisch), n = naechsterSchritt(b, stamm, heute);
 
   return (
     <main className="seite">
-      <Link className="zurueck" href="/">← Baustellen</Link>
+      <Link className="zurueck" href="/">‹ Baustellen</Link>
       <div className="kopf">
         <div><h1>{b.name}</h1><p className="meta">{b.nr} · {b.adresse ? `${b.adresse}, ` : ""}{b.ort} · Start {datumText(b.start)}{b.art ? ` · ${b.art}` : ""}</p></div>
         {p >= PHASEN.length ? <span className="chip ok">Abgeschlossen</span>

@@ -29,7 +29,7 @@ export default function OrdnerPage() {
   return (
     <main className="seite ordner">
       <div className="nicht-drucken row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
-        <Link className="zurueck" href={`/baustellen/${b.id}`}>← {b.name}</Link>
+        <Link className="zurueck" href={`/baustellen/${b.id}`}>‹ {b.name}</Link>
         <button className="btn dk" onClick={() => window.print()}>Drucken / als PDF sichern</button>
       </div>
       <section className="erste">

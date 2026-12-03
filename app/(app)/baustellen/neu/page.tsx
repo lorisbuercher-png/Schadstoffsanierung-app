@@ -13,7 +13,7 @@ export default function NeueBaustelle() {
   const feld = (k: keyof typeof f, label: string, typ = "text") => <label className="feld">{label}<input type={typ} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>;
   return (
     <main className="seite schmal">
-      <Link className="zurueck" href="/">← Baustellen</Link>
+      <Link className="zurueck" href="/">‹ Baustellen</Link>
       <h1>Neue Baustelle</h1>
       <p className="sub">Die Baustelle startet in Phase 1 «Auftrag».</p>
       <form className="stack" onSubmit={(e) => {

@@ -30,7 +30,7 @@ export const GRENZEN = {
 export type Frage = { key: string; nr: string; text: string; abschnitt: string };
 export function fragen(code: ChecklistenCode): Frage[] {
   return CHECKLISTEN[code].abschnitte.flatMap((a, ai) =>
-    a.fragen.map((text, fi) => ({ key: `${ai}.${fi}`, nr: `${a.titel.split(" ")[0].replace("/", "")}${fi + 1}`, text, abschnitt: a.titel })),
+    a.fragen.map((text, fi) => { const p = a.titel.split(" ")[0].replace("/", ""); return { key: `${ai}.${fi}`, nr: `${p.length <= 2 ? p : ""}${fi + 1}`, text, abschnitt: a.titel }; }),
   );
 }
 export function checklisteStand(cl: Checkliste | undefined, code: ChecklistenCode) {

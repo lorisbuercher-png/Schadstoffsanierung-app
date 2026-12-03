@@ -24,7 +24,7 @@ export default function SchrittPage() {
   const router = useRouter();
   const jetzt = useJetzt();
   const b = baustellen.find((x) => x.id === id);
-  if (!b || !benutzer) return <main className="seite"><Link className="zurueck" href="/">← Baustellen</Link><h1>Nicht gefunden</h1></main>;
+  if (!b || !benutzer) return <main className="seite"><Link className="zurueck" href="/">‹ Baustellen</Link><h1>Nicht gefunden</h1></main>;
   const ctx: Ctx = { b, stamm, name: benutzer.name, admin: benutzer.rolle === "admin", zurueck: () => router.push(`/baustellen/${b.id}`) };
   const [art, mid] = teil;
   const s = schrittById(art);
@@ -49,7 +49,7 @@ export default function SchrittPage() {
   }
   return (
     <main className="seite schmal">
-      <Link className="zurueck" href={`/baustellen/${b.id}`}>← {b.name}</Link>
+      <Link className="zurueck" href={`/baustellen/${b.id}`}>‹ {b.name}</Link>
       <h1>{titel || "Unbekannter Schritt"}</h1>
       {s && <p className="sub">{s.hilfe}</p>}
       <div style={{ marginTop: 12 }}>{inhalt}</div>

@@ -39,6 +39,19 @@ export default function Rahmen({ children }: { children: ReactNode }) {
       {sync.status === "laden" && <main className="seite"><p className="mut">Baustellendaten werden geladen …</p></main>}
       {sync.status === "fehler" && !benutzer && <main className="seite schmal"><h1>Keine Verbindung</h1><p className="sub">{sync.fehler}</p><Link className="btn p" href="/login">Zur Anmeldung</Link></main>}
       {sync.status !== "laden" && benutzer && children}
+      {benutzer?.rolle === "admin" && (
+        <nav className="tabbar" aria-label="Hauptnavigation">
+          <Link href="/" className={pfad === "/" || pfad.startsWith("/baustellen") ? "on" : ""}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h13V10" /><path d="M10 19.5v-5h4v5" /></svg>Baustellen
+          </Link>
+          {benutzer.rolle === "admin" && <Link href="/baustellen/neu" className={pfad === "/baustellen/neu" ? "on" : ""}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></svg>Neu
+          </Link>}
+          {benutzer.rolle === "admin" && <Link href="/stammdaten" className={pfad.startsWith("/stammdaten") ? "on" : ""}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5" /><path d="M16 5.5h4.5M16 9.5h4.5M17.5 13.5h3" /></svg>Stammdaten
+          </Link>}
+        </nav>
+      )}
     </>
   );
 }

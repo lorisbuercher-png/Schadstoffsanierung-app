@@ -31,7 +31,7 @@ export default function SuvaPage() {
   return (
     <main className="seite">
       <div className="nicht-drucken row" style={{ justifyContent: "space-between" }}>
-        <Link className="zurueck" href={`/baustellen/${b.id}`}>← {b.name}</Link>
+        <Link className="zurueck" href={`/baustellen/${b.id}`}>‹ {b.name}</Link>
         <div className="row"><Link className="btn" href={`/baustellen/${b.id}/ordner`}>Ganzer Ordner</Link><button className="btn dk" onClick={() => window.print()}>Drucken / PDF</button></div>
       </div>
       <h1>Suva-Audit · {b.name}</h1>
