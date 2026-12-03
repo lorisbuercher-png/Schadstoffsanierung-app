@@ -7,7 +7,7 @@ als Administratoren angelegt; weitere B&B-Konten erhalten zunächst die Rolle `v
 ## 1. Supabase-Projekt erstellen
 
 1. In Supabase ein neues Projekt für `B&B Arbeitsportal` erstellen.
-2. Im SQL Editor die noch nicht angewendeten Migrationen 001, 002 und 003 aus `supabase/migrations/` in Reihenfolge ausführen.
+2. Im SQL Editor die noch nicht angewendeten Migrationen 001 bis 005 aus `supabase/migrations/` in Reihenfolge ausführen.
 3. Unter **Project Settings > API** die Project URL und den Publishable Key kopieren.
 
 ## 2. Microsoft-App registrieren

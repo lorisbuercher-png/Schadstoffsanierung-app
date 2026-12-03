@@ -22,7 +22,8 @@ Status: Code zur Integration vorbereitet. Noch kein freigegebener Produktivlaunc
 ## Noch zwingend vor Go-live
 
 1. Supabase-Projekt und Vercel-Projekt verbinden; aktuelle Zieladresse festlegen.
-2. Migrationen 001, 002 und 003 in dieser Reihenfolge auf einer Testdatenbank anwenden.
+2. Migrationen 001 bis 005 in dieser Reihenfolge auf einer Testdatenbank anwenden
+   (004: Baustellenordner v2 und unveränderbare Historie, 005: Dateiablage).
    001 ist nicht wiederholt ausführbar; bei bestehendem Schema vorher den Migrationsstand prüfen.
 3. Microsoft Entra Single-Tenant-App und Azure-Provider in Supabase einrichten.
    Nicht benötigte Anmeldeprovider deaktivieren. Tenant und Redirect-URLs konkret prüfen.
@@ -45,7 +46,8 @@ Status: Code zur Integration vorbereitet. Noch kein freigegebener Produktivlaunc
 
 Vorhandene Browserdaten werden nicht automatisch in die gemeinsame Datenbank importiert.
 Vor einem Gerätewechsel relevante Altbestände separat sichern und gezielt migrieren.
-Kein Offline-Betriebsmodus: ohne Verbindung keine bestätigte gemeinsame Speicherung.
+Offline-Eingaben werden auf dem Gerät zwischengespeichert und beim nächsten Netz übertragen
+(Statusanzeige oben rechts). Die App muss einmal online geöffnet worden sein.
 Journal-Zwischenstände im Produktivmodus sind tabbezogen, keine dauerhafte Datensicherung.
 Pro Datei maximal 4 MB, pro gemeinsamer Dokumentliste/Datensatz maximal 20 MB.
 Alle aktiven Admins und Vorarbeiter einer Organisation sehen deren Baustellen.

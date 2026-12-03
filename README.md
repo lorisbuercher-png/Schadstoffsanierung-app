@@ -1,45 +1,57 @@
-# B&B Arbeitsportal
+# B&B Baustellenordner
 
-Next.js-App für Geschäftsleitung und Vorarbeiter. Gemeinsame Baustellenakte,
-Tagescheck, Journal, Zonenzutritt, Zonenplan, Team, Geräte und Dokumente.
+Digitaler Baustellenordner der B&B Schadstoffsanierung. Ziel: kein Papierordner mehr auf der Baustelle.
+Jede Asbestsanierung läuft durch einen festen Ablauf, alles wird mit Zeit, Name und Unterschrift protokolliert
+und ist für die Suva jederzeit nachweisbar.
 
-## Entwicklung und Prüfung
+## Ablauf (7 Phasen)
 
-```sh
+| Phase | Schritte | Wer |
+| --- | --- | --- |
+| 1 Auftrag | Diagnosebericht, AS1, AS8 | Projektleitung |
+| 2 Planung | Sanierungsplan, AS6, Zonenplan, Luftbilanz (BilBau Heft 3, Kap. 12), Suva-Meldung | Projektleitung |
+| 3 Team | Team (nur Projektleitung), Instruktion AS5/AS7 mit Unterschrift des Mitarbeiters, PSA AS4 | Vorarbeiter vor Ort |
+| 4 Einrichtung | Geräte mit gültiger Revision, Zonenaufbau, Rauchtest, **Grünes Licht AS2** | Vorarbeiter vor Ort |
+| 5 Sanierung | täglich: Tagescheck (Journal AS9), Unterdruck (AS11), Schleuse ein/aus, Tagesabschluss | Vorarbeiter vor Ort |
+| 6 Kontrolle | AS10, AS3 (Fachbauleitung unterschreibt auf dem Gerät), Zonenfreimessung mit Laborbericht | Vor Ort |
+| 7 Abschluss | Rückbau, VeVA-Belege, Übergabe der Dokumentation | Vor Ort / Büro |
+
+Eine Phase öffnet sich erst, wenn die vorherige erledigt ist. Wichtige Regeln (`app/lib/v2/ablauf.ts`):
+
+- Ohne Grünes Licht (AS2 ohne Nein) kein Zutritt zur Zone.
+- Zutritt pro Person nur mit gültiger Ausbildung, Instruktion, PSA-Kontrolle des Tages, Tagescheck, Unterdruck ≥ 20 Pa,
+  gültigen Geräterevisionen und ohne offenen kritischen Mangel. Sperre nach 7 h Maskenzeit, Warnung nach 3 h am Stück.
+- Ein «Nein» in strikten Checklisten erzeugt automatisch einen Mangel (mit Bemerkung und Foto).
+- Unterdruck unter 20 Pa (Pause: 10 Pa) erzeugt einen kritischen Mangel.
+- Tagesabschluss erst, wenn niemand mehr in der Zone ist; Sanierungsende erst ohne offene Mängel.
+
+## Nachweis für die Suva
+
+- **Suva-Audit** pro Baustelle: alle 53 Prüfpunkte mit dem Nachweis aus der App (`app/lib/v2/suva.ts`).
+- **Protokoll**: jede Eingabe mit Zeit und Name; unterschriebene Checklisten lassen sich nur mit neuer Unterschrift korrigieren.
+- **Datenbank**: jede gespeicherte Version liegt unveränderbar in `app_record_history` (Migration 004).
+  Dateien (Fotos, PDFs, Unterschriften) können hochgeladen, aber nicht überschrieben oder gelöscht werden (Migration 005).
+- **Baustellenordner** mit Register 1–12 als Druckansicht / PDF (`/baustellen/<id>/ordner`).
+
+## Offline
+
+Eingaben und Fotos werden zuerst auf dem Gerät gespeichert und übertragen, sobald wieder Netz da ist.
+Ändern zwei Geräte gleichzeitig, werden die Stände zusammengeführt (`app/lib/v2/merge.ts`); Einträge gehen nicht verloren.
+Die App muss einmal mit Netz geöffnet worden sein.
+
+## Entwicklung
+
+```bash
 npm ci
-npm run dev
-npm test
+npm run dev      # ohne Supabase-Variablen: Demo-Betrieb mit Beispieldaten (nur lokal im Browser)
+npm test         # Ablauf, Luftbilanz, Suva-Audit, Datenbankrechte
 npm run build
 ```
 
-Ohne Supabase-Konfiguration arbeitet `next dev` lokal mit vorhandenen Browserdaten.
-Produktionsstarts ohne Supabase leiten auf die gesperrte Anmeldeseite um.
-Nur für eine ausdrücklich isolierte Vorschau: `BB_PREVIEW_MODE=true`.
-Dieser Wert darf beim produktiven Deployment nicht gesetzt sein.
-
-## Produktiver Aufbau
-
-Microsoft Entra (Single Tenant) → Supabase Auth → aktives B&B-Profil.
-`admin` verwaltet Stammdaten und Teams, `vorarbeiter` bearbeitet Arbeitsunterlagen.
-Beide Rollen sehen Baustellen ihrer Organisation. Die Rolle `mitarbeiter` hat in
-diesem Release keinen Portalzugang. Eine Baustellenzuweisung ist eine Teamzuordnung,
-keine zusätzliche Sichtbarkeitsgrenze.
-
-Alle Arbeitsdaten laufen bei konfiguriertem Supabase über `app_records` und die
-transaktionale Funktion `save_app_records`. Die Tabellen aus Migration 001 sind
-für eine spätere Normalisierung reserviert und kein paralleler Schreibpfad.
-Dateiinhalte werden derzeit im jeweiligen JSON-Datensatz gespeichert (4 MB pro
-Datei, 20 MB pro Datensatz). Für grosse Dokumentbestände ist eine spätere Auslagerung
-in den privaten Storage-Bucket nötig. SharePoint ist noch keine aktive Synchronisierung.
-
-Schreibzugriffe prüfen Organisation, Profil, Rolle und Datensatzversion in PostgreSQL.
-Ein Schreibvorgang aktualisiert Journal und Ablage gemeinsam. Wiederholte Anfragen
-mit derselben ID erzeugen keine zweite Version. Bei Konflikten wird nicht automatisch
-überschrieben; der Benutzer kann seine Eingaben sichern und den aktuellen Stand laden.
-Zwischenstände des Journals bleiben im Produktivmodus pro Nutzer im aktuellen Browsertab.
-Arbeitsdaten fallen bei Cloud-Fehlern nicht auf einen lokalen Parallelbestand zurück.
-
 ## Inbetriebnahme
 
-Siehe [Launch-Protokoll](docs/LAUNCH.md) und
-[Microsoft-Anmeldung](docs/MICROSOFT_LOGIN_EINRICHTEN.md).
+1. Supabase-Projekt erstellen, Migrationen `supabase/migrations/001` bis `005` der Reihe nach ausführen.
+2. Microsoft-Login einrichten: `docs/MICROSOFT_LOGIN_EINRICHTEN.md`.
+3. In Vercel `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_ALLOWED_EMAIL_DOMAIN` setzen.
+4. Projektleitung legt in **Stammdaten** Firma (Suva-Anerkennung), Mitarbeitende (Ausbildung, Vorsorge) und Geräte (Revision) an.
+5. Mit einer Testbaustelle auf zwei Geräten durchspielen, siehe `docs/LAUNCH.md`.
