@@ -237,3 +237,23 @@ test('Projektakte: Schnittstellen und Notfallkonzept brauchen die Pflichtangaben
   assert.equal(A.schrittErledigt(b, stamm, nf, heute), false);
   assert.ok(A.notfallkonzeptFehlt(b).includes('Sammelplatz'));
 });
+
+test('Zonenplan: Fläche, Räume und Luftbilanz aus dem Plan', () => {
+  const Z = load('zonenplan');
+  const plan = { uhgLeistung: 2000, elemente: [
+    { id: 'z', typ: 'zone', name: 'Klassenzimmer', punkte: Z.rechteckPunkte({ x: 0, y: 0 }, { x: 10, y: 8 }), rechteck: true, h: 3 },
+    { id: 'l', typ: 'zone', name: 'Nische', punkte: [{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 0, y: 3 }], rechteck: false, h: 2 },
+    { id: 'p', typ: 'symbol', art: 'ps4', x: 1, y: 1, dreh: 0 },
+    { id: 'm', typ: 'symbol', art: 'ms', x: 1, y: 1, dreh: 0 },
+    { id: 'u1', typ: 'symbol', art: 'uhg', x: 1, y: 1, dreh: 0 },
+    { id: 'u2', typ: 'symbol', art: 'uhg', x: 1, y: 1, dreh: 0 },
+  ] };
+  assert.equal(Z.flaeche(plan.elemente[1].punkte), 6);
+  const r = Z.raeumeAusPlan(plan);
+  assert.deepEqual(r[0], { name: 'Klassenzimmer', l: 10, b: 8, h: 3 });
+  assert.equal(r[1].l * r[1].b * r[1].h, 12);
+  const w = Z.luftbilanzAusPlan(plan, { leckFaktor: 2 });
+  assert.equal(w.personenschleuse, '4'); assert.equal(w.materialschleuse, true); assert.equal(w.uhgAnzahl, 2); assert.equal(w.leckFaktor, 2);
+  const s = Z.skalieren(plan, 2);
+  assert.equal(Z.flaeche(s.elemente[0].punkte), 320);
+});

@@ -14,6 +14,8 @@ import type { Baustelle, Checkliste, DateiRef, Kontakt, Stammdaten } from "../..
 import ChecklisteEditor from "../../../components/v2/Checkliste";
 import { DateiFeld, DateiLink, DateiListe } from "../../../components/v2/Dateien";
 import LuftbilanzRechner from "../../../components/v2/Luftbilanz";
+import ZonenEditor from "../../../components/v2/ZonenEditor";
+import { leererPlan, type Zonenplan } from "../../../lib/v2/zonenplan";
 import Unterschrift, { type UnterschriftRef } from "../../../components/v2/Unterschrift";
 import { useJetzt } from "../../../components/v2/hooks";
 
@@ -47,11 +49,23 @@ function SchrittPageInhalt() {
   } else if (art === "unterschrift" && mid) {
     titel = `Bestätigung ${stamm.mitarbeiter[mid]?.name || ""}`;
     inhalt = <MitarbeiterUnterschrift ctx={ctx} mid={mid} />;
+  } else if (art === "zonenplan" && mid === "zeichnen") {
+    titel = "Zonenplan zeichnen";
+    inhalt = <ZonenEditor baustelleId={b.id} start={(b.schritte.zonenplan?.werte?.plan as Zonenplan | undefined) || leererPlan()} luftbilanz={b.schritte.luftbilanz?.werte as LuftbilanzWerte | undefined}
+      onSpeichern={async (plan, bild) => {
+        const r = await dateiSpeichern(bild, b.id, `Zonenplan_${heute}_${uhrzeit(Date.now()).replace(":", "")}.png`);
+        baustelleAendern(b.id, `Zonenplan gezeichnet und gespeichert (${r.name})`, (x) => {
+          x.schritte.zonenplan = { ...x.schritte.zonenplan, werte: { ...x.schritte.zonenplan?.werte, plan }, dateien: [...(x.schritte.zonenplan?.dateien || []), r], erledigt: { name: benutzer.name, zeit: Date.now() } };
+        });
+      }}
+      onLuftbilanz={(w) => baustelleAendern(b.id, "Räume, Schleusen, Klappen und UHG aus dem Zonenplan in die Luftbilanz übernommen", (x) => {
+        x.schritte.luftbilanz = { werte: w as Record<string, unknown> };
+      })} />;
   } else if (s) {
     inhalt = <SchrittInhalt ctx={ctx} s={s} />;
   }
   return (
-    <main className="seite schmal">
+    <main className={`seite${mid === "zeichnen" ? "" : " schmal"}`}>
       <Link className="zurueck" href={`/baustelle?id=${b.id}`}>‹ {b.name}</Link>
       <h1>{titel || "Unbekannter Schritt"}</h1>
       {s && <p className="sub">{s.hilfe}</p>}
@@ -93,6 +107,7 @@ function SchrittInhalt({ ctx, s }: { ctx: Ctx; s: Schritt }) {
         <section className="karte">
           <DateiListe dateien={d.dateien} />
           {!d.dateien?.length && <p className="mut">Noch keine Datei abgelegt.</p>}
+          {s.id === "zonenplan" && <div style={{ marginTop: 12 }}><Link className="btn p" href={`/baustelle/schritt?id=${b.id}&s=zonenplan&w=zeichnen`}>{d.werte?.plan ? "Zonenplan bearbeiten" : "Zonenplan zeichnen"}</Link><p className="mut">Zone, 4-Kammer-Schleuse, Materialschleuse, UHG, Klappen, Wasser und Notfall direkt einzeichnen. Oder einen fertigen Plan hochladen.</p></div>}
           <div style={{ marginTop: 12 }}><DateiFeld baustelleId={b.id} label="PDF oder Foto hochladen" onNeu={(r) => setzeSchritt(`${s.titel}: ${r.name} abgelegt`, (x) => { x.schritte[s.id] = { ...x.schritte[s.id], dateien: [...(x.schritte[s.id]?.dateien || []), r], erledigt: { name, zeit: Date.now() } }; })} /></div>
         </section>
       );

@@ -47,7 +47,7 @@ function OrdnerPageInhalt() {
       </section>
 
       {sec(1, <>{datei("sanierungsplan")}<ChecklisteAnzeige code="AS6" cl={b.checklisten.AS6} /></>)}
-      {sec(2, datei("zonenplan"))}
+      {sec(2, <>{(() => { const bild = b.schritte.zonenplan?.dateien?.filter((d) => d.typ.startsWith("image/")).at(-1); return bild ? <span className="plan-bild"><DateiLink r={bild} gross /></span> : null; })()}{datei("zonenplan")}</>)}
       {sec(3, b.schritte.luftbilanz?.werte ? <LuftbilanzRechner nurLesen start={b.schritte.luftbilanz.werte as LuftbilanzWerte} /> : <p className="mut">Nicht gerechnet.</p>)}
       {sec(4, <>{datei("diagnose")}<ChecklisteAnzeige code="AS1" cl={b.checklisten.AS1} /><ChecklisteAnzeige code="AS8" cl={b.checklisten.AS8} /></>)}
       {sec(5, <><Bestaetigt b={b} id="zone" titel="Zone, Schleusen und UHG aufgebaut" /><Bestaetigt b={b} id="rauchtest" titel="Rauch- oder Nebeltest" /><ChecklisteAnzeige code="AS2" cl={b.checklisten.AS2} /></>)}
