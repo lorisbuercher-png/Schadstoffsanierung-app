@@ -68,7 +68,7 @@ export function maengelAusCheckliste(cl: Checkliste, code: ChecklistenCode, name
 }
 
 /* ---------- Phasen ---------- */
-export type SchrittArt = "checkliste" | "datei" | "luftbilanz" | "suva" | "team" | "instruktion" | "bestaetigung" | "geraete" | "betrieb" | "ende" | "freimessung" | "belege";
+export type SchrittArt = "checkliste" | "datei" | "luftbilanz" | "suva" | "team" | "instruktion" | "bestaetigung" | "geraete" | "betrieb" | "ende" | "freimessung" | "belege" | "schnittstellen" | "notfallkonzept";
 export type Schritt = { id: string; art: SchrittArt; titel: string; hilfe: string; code?: ChecklistenCode; register?: number; nurBuero?: boolean };
 export type Phase = { name: string; ziel: string; schritte: Schritt[] };
 
@@ -76,6 +76,7 @@ export const PHASEN: Phase[] = [
   { name: "Auftrag", ziel: "Abklären, ob der Auftrag sicher und vollständig ist.", schritte: [
     { id: "diagnose", art: "datei", titel: "Diagnosebericht abgelegt", hilfe: "Gutachten als PDF hochladen.", register: 4 },
     { id: "AS1", art: "checkliste", code: "AS1", titel: "Checkliste Auftrag (AS1)", hilfe: "Grundlagen und Schnittstellen klären." },
+    { id: "schnittstellen", art: "schnittstellen", titel: "Schnittstellen und Kontakte", hilfe: "Bauherrschaft, Fachbauleitung, Elektriker und alle weiteren Beteiligten mit Telefonnummer.", register: 11 },
     { id: "AS8", art: "checkliste", code: "AS8", titel: "Plausibilität Gutachten (AS8)", hilfe: "Ist das Gutachten vollständig und aktuell?" },
   ] },
   { name: "Planung", ziel: "Sanierungsplan, Zone und Luftwechsel festlegen, Suva melden.", schritte: [
@@ -83,6 +84,7 @@ export const PHASEN: Phase[] = [
     { id: "AS6", art: "checkliste", code: "AS6", titel: "Sanierungsplan geprüft (AS6)", hilfe: "Checkliste zum Sanierungsplan." },
     { id: "zonenplan", art: "datei", titel: "Zonenplan abgelegt", hilfe: "Plan mit Zone, Schleusen und UHG.", register: 2 },
     { id: "luftbilanz", art: "luftbilanz", titel: "Luftbilanz gerechnet", hilfe: "Mindestens 8-facher Luftwechsel.", register: 3 },
+    { id: "notfallkonzept", art: "notfallkonzept", titel: "Notfallkonzept", hilfe: "Spital, Sammelplatz, Ersthelfer, Flucht- und Rettungswege. Rettungsplan als PDF oder Foto möglich.", register: 11 },
     { id: "suva", art: "suva", titel: "Meldung an die Suva", hilfe: "Datum und Referenz der Meldung." },
   ] },
   { name: "Team", ziel: "Wer arbeitet in der Zone? Jeder wird vor Ort instruiert und unterschreibt.", schritte: [
@@ -218,7 +220,7 @@ export const zoneFreigegeben = (b: Baustelle) => checklisteOk(b.checklisten.AS2,
 
 export function schrittErledigt(b: Baustelle, stamm: Stammdaten, s: Schritt, heute: string): boolean {
   const d = b.schritte[s.id];
-  if ((s.art === "team" || s.art === "instruktion" || s.art === "geraete") && zoneFreigegeben(b)) return true;
+  if ((s.art === "team" || s.art === "instruktion" || s.art === "geraete" || s.art === "schnittstellen" || s.art === "notfallkonzept") && zoneFreigegeben(b)) return true;
   switch (s.art) {
     case "checkliste": return checklisteOk(b.checklisten[s.code!], s.code!);
     case "datei": return Boolean(d?.dateien?.length);
@@ -233,6 +235,8 @@ export function schrittErledigt(b: Baustelle, stamm: Stammdaten, s: Schritt, heu
     case "betrieb": return Boolean(b.schritte.ende?.erledigt);
     case "freimessung": return Boolean(d?.erledigt && d.werte?.konform === true);
     case "belege": return Boolean(d?.erledigt) && Object.keys(b.belege).length > 0;
+    case "schnittstellen": return Boolean(d?.erledigt) && schnittstellenFehlen(b).length === 0;
+    case "notfallkonzept": return Boolean(d?.erledigt) && notfallkonzeptFehlt(b).length === 0;
     default: return Boolean(d?.erledigt);
   }
 }
@@ -326,7 +330,7 @@ export function register(b: Baustelle, stamm: Stammdaten, heute: string) {
     { nr: 8, titel: "Baustellen-Journal (AS9)", ok: tage.some((x) => x.abschluss), info: `${tage.filter((x) => x.abschluss).length} Tage` },
     { nr: 9, titel: "Visuelle Kontrolle (AS10 / AS3)", ok: ok("AS10") && ok("AS3") },
     { nr: 10, titel: "Protokoll Druckabfall (AS11)", ok: tage.some((x) => Object.keys(x.messungen || {}).length), info: `${tage.reduce((n, x) => n + Object.keys(x.messungen || {}).length, 0)} Messungen` },
-    { nr: 11, titel: "Vorlagen: Warnschild, Notfallnummern", ok: true, info: "automatisch" },
+    { nr: 11, titel: "Notfallkonzept, Kontakte, Warnschild", ok: ok("notfallkonzept") && ok("schnittstellen") },
     { nr: 12, titel: "Belege Entsorgung (VeVA)", ok: Object.keys(b.belege).length > 0, info: `${Object.keys(b.belege).length} Belege` },
   ];
 }
@@ -334,6 +338,41 @@ export function register(b: Baustelle, stamm: Stammdaten, heute: string) {
 export function neueBaustelle(id: string, kopf: Pick<Baustelle, "nr" | "name" | "adresse" | "ort" | "start" | "art"> & Partial<Baustelle>, zeit: number): Baustelle {
   return { team: {}, geraete: {}, schritte: {}, checklisten: {}, instruktionen: {}, tage: {}, psa: {}, zutritte: {}, maengel: {}, belege: {}, verlauf: {}, angelegt: zeit, ...kopf, id };
 }
+/* ---------- Projektakte: Schnittstellen und Notfallkonzept ---------- */
+/** Beteiligte gemäss AS1 «Schnittstellen». Pflicht: mit Name oder Firma und Telefon. */
+export const SCHNITTSTELLEN: { rolle: string; pflicht?: boolean; hilfe?: string }[] = [
+  { rolle: "Bauherrschaft", pflicht: true, hilfe: "Auftraggeber, unterzeichnet VeVA-Begleitscheine" },
+  { rolle: "Bauleitung / Architekt" },
+  { rolle: "Fachbauleitung Schadstoffe", pflicht: true, hilfe: "Visuelle Kontrolle und Raumluftmessung" },
+  { rolle: "Elektriker", pflicht: true, hilfe: "Schaltet den Sanierungsbereich spannungsfrei" },
+  { rolle: "Sanitär", hilfe: "Frischwasser und Abwasser" },
+  { rolle: "Brandmeldeanlage / Sprinkler", hilfe: "Abschalten oder schützen" },
+  { rolle: "Gerüstbau" },
+  { rolle: "Entsorgung / Mulde" },
+  { rolle: "Labor / Raumluftmessung" },
+  { rolle: "Hauswart / Schlüssel" },
+  { rolle: "Suva" },
+];
+export function schnittstellenFehlen(b: Baustelle) {
+  const k = Object.values(b.kontakte || {});
+  return SCHNITTSTELLEN.filter((r) => r.pflicht && !k.some((x) => x.rolle === r.rolle && (x.name?.trim() || x.firma?.trim()) && x.telefon?.trim())).map((r) => r.rolle);
+}
+export const NOTFALL_FELDER: { k: string; label: string; pflicht?: boolean; lang?: boolean; vorgabe?: string }[] = [
+  { k: "spital", label: "Nächstes Spital mit Notfallstation", pflicht: true },
+  { k: "spitalAdresse", label: "Adresse / Telefon Spital" },
+  { k: "ersthelfer", label: "Ersthelfer auf der Baustelle", pflicht: true },
+  { k: "sammelplatz", label: "Sammelplatz", pflicht: true },
+  { k: "zufahrt", label: "Zufahrt / Treffpunkt Rettungsdienst" },
+  { k: "standorte", label: "Standort Erste Hilfe, Notfall-Set und Feuerlöscher", pflicht: true, vorgabe: "Neben der Personenschleuse" },
+  { k: "fluchtwege", label: "Flucht- und Rettungswege aus der Zone", pflicht: true, lang: true },
+  { k: "ablauf", label: "Vorgehen bei einem Notfall in der Zone", pflicht: true, lang: true,
+    vorgabe: "Unfall: Person aus der Zone evakuieren, Atmung sicherstellen, 144 alarmieren. Im Notfall darf der Aussenbereich kontaminiert werden.\nÜbelkeit oder Atembeschwerden: Zone sofort verlassen.\nAlarm (Unterdruck): Arbeit einstellen, zur Schleuse kommen.\nBrand: 118, Zone über die Schleuse oder den Notausgang verlassen.\nDanach Vorarbeiter und Projektleitung informieren." },
+  { k: "besonderes", label: "Besondere Gefahren und Hinweise (Höhe, Strom, enge Räume …)", lang: true },
+];
+export function notfallkonzeptFehlt(b: Baustelle) {
+  return NOTFALL_FELDER.filter((f) => f.pflicht && !b.notfallkonzept?.[f.k]?.trim()).map((f) => f.label);
+}
+
 export const NOTFALL = [
   { nr: "144", name: "Ambulanz" }, { nr: "118", name: "Feuerwehr" }, { nr: "117", name: "Polizei" }, { nr: "1414", name: "Rega" },
 ];

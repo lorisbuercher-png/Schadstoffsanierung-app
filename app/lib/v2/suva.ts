@@ -135,9 +135,9 @@ export const SUVA_PUNKTE: Punkt[] = [
   { nr: 47, bereich: "Atemschutz", titel: "Maximale Arbeitszeiten mit Atemschutz werden eingehalten", pruef: arbeitszeit },
   { nr: 48, bereich: "Schutzanzüge", titel: "Alle Mitarbeitenden in der Sanierungszone tragen Schutzanzüge", pruef: und(cl("AS2", ["B3"]), psaTaeglich) },
   { nr: 49, bereich: "Schutzanzüge", titel: "Schutzanzüge entsprechen Kategorie 3 Typ 5/6 und sind korrekt verschlossen", pruef: cl("AS4", ["A7", "A8"]) },
-  { nr: 50, bereich: "Notfallmassnahmen", titel: "Verhalten der Mitarbeitenden im Notfall ist geregelt", pruef: cl("AS6", ["B7"]) },
+  { nr: 50, bereich: "Notfallmassnahmen", titel: "Verhalten der Mitarbeitenden im Notfall ist geregelt", pruef: und(cl("AS6", ["B7"]), schritt("notfallkonzept", (c) => `Notfallkonzept: Spital ${c.b.notfallkonzept?.spital}, Sammelplatz ${c.b.notfallkonzept?.sammelplatz} – ${c.b.schritte.notfallkonzept?.erledigt?.name}`)) },
   { nr: 51, bereich: "Notfallmassnahmen", titel: "Mitarbeitende sind über das Verhalten in Notfällen instruiert", pruef: und(cl("AS2", ["B5"]), (c) => SUVA_PUNKTE[4].pruef(c)) },
-  { nr: 52, bereich: "Notfallmassnahmen", titel: "Fluchtwege sind bekannt und frei von Hindernissen", pruef: cl("AS1", ["B18"]) },
+  { nr: 52, bereich: "Notfallmassnahmen", titel: "Fluchtwege sind bekannt und frei von Hindernissen", pruef: und(cl("AS1", ["B18"]), schritt("notfallkonzept", (c) => `Fluchtwege im Notfallkonzept: ${c.b.notfallkonzept?.fluchtwege}`)) },
   { nr: 53, bereich: "Arbeiten geringen Umfangs", titel: "Arbeiten geringen Umfangs werden in einem Arbeitsgang mit erforderlichen Schutzmassnahmen erledigt", pruef: manuell("Nur bei Arbeiten geringen Umfangs, sonst «nicht anwendbar»") },
 ];
 

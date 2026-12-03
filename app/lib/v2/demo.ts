@@ -1,5 +1,5 @@
 /* Beispieldaten für den Demo-Betrieb (ohne Supabase). Werden nie in die Cloud übertragen. */
-import { erwartet, fragen, neueBaustelle, tagVon } from "./ablauf";
+import { erwartet, fragen, neueBaustelle, NOTFALL_FELDER, tagVon } from "./ablauf";
 import type { ChecklistenCode } from "./checklisten";
 import type { Baustelle, Checkliste, Stammdaten } from "./typen";
 
@@ -38,6 +38,15 @@ export function demoDaten(jetzt: number): { stamm: Stammdaten; baustellen: Baust
     zone: { erledigt: sig("Marko Ilić", vor(60 * 24 * 5)) }, rauchtest: { erledigt: sig("Marko Ilić", vor(60 * 24 * 5)) },
   };
   (["AS1", "AS8", "AS6"] as const).forEach((c) => (a.checklisten[c] = voll(c, "Loris Bürcher", vor(60 * 24 * 20))));
+  a.kontakte = {
+    k1: { rolle: "Bauherrschaft", firma: "Beispiel AG", name: "Anna Muster", telefon: "044 000 00 01" },
+    k2: { rolle: "Fachbauleitung Schadstoffe", firma: "Beispiel Umwelt GmbH", name: "Peter Beispiel", telefon: "044 000 00 02" },
+    k3: { rolle: "Elektriker", firma: "Elektro Beispiel", name: "Urs Strom", telefon: "044 000 00 03", notiz: "Schaltet Wohnungen EG/OG frei" },
+    k4: { rolle: "Hauswart / Schlüssel", name: "Herr Keller", telefon: "079 000 00 04" },
+  };
+  a.notfallkonzept = { spital: "Spital Zimmerberg, Horgen", ersthelfer: "Marko Ilić", sammelplatz: "Parkplatz vor dem Haus", standorte: "Neben der Personenschleuse im EG", fluchtwege: "Über die Personenschleuse ins Treppenhaus. Notausgang Balkontüre Wohnung EG.", ablauf: NOTFALL_FELDER.find((f) => f.k === "ablauf")!.vorgabe! };
+  a.schritte.schnittstellen = { erledigt: sig("Loris Bürcher", vor(60 * 24 * 20)) };
+  a.schritte.notfallkonzept = { erledigt: sig("Loris Bürcher", vor(60 * 24 * 20)) };
   a.checklisten.AS4 = voll("AS4"); a.checklisten.AS2 = voll("AS2", "Marko Ilić", vor(60 * 24 * 5));
   ["w1", "w2", "w3"].forEach((m) => (a.instruktionen[m] = { checkliste: voll("AS5"), mitarbeiterUnterschrift: sig("", vor(60 * 24 * 6)) }));
   for (let i = 3; i >= 1; i--) {
@@ -56,7 +65,8 @@ export function demoDaten(jetzt: number): { stamm: Stammdaten; baustellen: Baust
   a.verlauf.v1 = { zeit: vor(160), name: "Marko Ilić", text: "Tagescheck unterschrieben" };
 
   const b = neueBaustelle("demo-rietli", { nr: "B-2026-044", name: "Schulhaus Rietli", adresse: "Rietlistrasse 3", ort: "Dübendorf", start: tag(16), art: "Asbestzement-Fensterbänke und Kitt, Trakt B" }, vor(60 * 24 * 10));
-  b.schritte = { diagnose: pdf("Gutachten_Rietli_2025.pdf"), sanierungsplan: pdf("Sanierungsplan_Rietli.pdf") };
+  b.schritte = { diagnose: pdf("Gutachten_Rietli_2025.pdf"), sanierungsplan: pdf("Sanierungsplan_Rietli.pdf"), schnittstellen: a.schritte.schnittstellen };
+  b.kontakte = a.kontakte;
   (["AS1", "AS8", "AS6"] as const).forEach((c) => (b.checklisten[c] = voll(c, "Loris Bürcher", vor(60 * 24 * 3))));
 
   const c = neueBaustelle("demo-industrie", { nr: "B-2026-038", name: "Gewerbebau Industriestrasse 7", adresse: "Industriestrasse 7", ort: "Dietikon", start: tag(-19), art: "Spritzasbest Lüftungskanal, UG" }, vor(60 * 24 * 40));

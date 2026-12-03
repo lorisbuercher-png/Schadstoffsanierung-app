@@ -65,9 +65,15 @@ export type Baustelle = {
   belege: Record<string, { nr: string; kg: number; art: string; datum: string; datei?: DateiRef }>;
   /** Protokoll aller Eingaben (zusätzlich speichert die Datenbank jede Version unveränderbar) */
   verlauf: Record<string, { zeit: number; name: string; text: string }>;
+  /** Schnittstellen: Bauherrschaft, Fachbauleitung, Elektriker usw. (Projektakte) */
+  kontakte?: Record<string, Kontakt>;
+  /** Notfallkonzept dieser Baustelle (Feldname → Text) */
+  notfallkonzept?: Record<string, string>;
   /** Manuelle Bestätigungen im Suva-Audit */
   suvaAudit?: Record<string, AuditEintrag>;
 };
+
+export type Kontakt = { rolle: string; firma?: string; name?: string; telefon?: string; email?: string; notiz?: string };
 
 export type SchrittDaten = {
   erledigt?: Unterschrift;

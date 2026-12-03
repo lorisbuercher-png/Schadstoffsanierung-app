@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import {
-  ausbildungGueltig, checklisteOk, datumText, geraeteProbleme, instruiert, instruktionsCode, maengelAusCheckliste, sanierungEndeSperren,
+  ausbildungGueltig, checklisteOk, NOTFALL_FELDER, SCHNITTSTELLEN, datumText, geraeteProbleme, instruiert, instruktionsCode, maengelAusCheckliste, sanierungEndeSperren,
   schrittById, schrittErledigt, tagVon, teamIds, uhrzeit, type LuftbilanzWerte, type Schritt,
 } from "../../../lib/v2/ablauf";
 import { CHECKLISTEN, type ChecklistenCode } from "../../../lib/v2/checklisten";
 import { dateiSpeichern } from "../../../lib/v2/dateien";
 import { baustelleAendern, useDaten } from "../../../lib/v2/store";
-import type { Baustelle, Checkliste, DateiRef, Stammdaten } from "../../../lib/v2/typen";
+import type { Baustelle, Checkliste, DateiRef, Kontakt, Stammdaten } from "../../../lib/v2/typen";
 import ChecklisteEditor from "../../../components/v2/Checkliste";
 import { DateiFeld, DateiLink, DateiListe } from "../../../components/v2/Dateien";
 import LuftbilanzRechner from "../../../components/v2/Luftbilanz";
@@ -107,6 +107,8 @@ function SchrittInhalt({ ctx, s }: { ctx: Ctx; s: Schritt }) {
       </>;
 
     case "suva": return <Suva ctx={ctx} />;
+    case "schnittstellen": return <Schnittstellen ctx={ctx} />;
+    case "notfallkonzept": return <Notfallkonzept ctx={ctx} />;
 
     case "team": {
       const t = b.team;
@@ -202,6 +204,103 @@ function Suva({ ctx }: { ctx: Ctx }) {
       <div className="row"><DateiListe dateien={d?.dateien} /><DateiFeld baustelleId={b.id} label="Kopie der Meldung" onNeu={(r) => baustelleAendern(b.id, `Suva-Meldung: ${r.name} abgelegt`, (x) => { x.schritte.suva = { ...x.schritte.suva, dateien: [...(x.schritte.suva?.dateien || []), r] }; })} /></div>
       <button className="btn p" disabled={!datum} onClick={() => { baustelleAendern(b.id, `Suva-Meldung vom ${datumText(datum)} erfasst`, (x) => { x.schritte.suva = { ...x.schritte.suva, werte: { datum, referenz: ref }, erledigt: { name, zeit: Date.now() } }; }); ctx.zurueck(); }}>Speichern</button>
     </section>
+  );
+}
+
+/** Projektakte: alle Beteiligten mit Telefon. Vorarbeiter und Projektleitung dürfen ergänzen. */
+function Schnittstellen({ ctx }: { ctx: Ctx }) {
+  const { b, name } = ctx, d = b.schritte.schnittstellen;
+  const [k, setK] = useState<Record<string, Kontakt>>(() => {
+    const alt = structuredClone(b.kontakte || {});
+    const hat = (r: string) => Object.values(alt).some((x) => x.rolle === r);
+    SCHNITTSTELLEN.forEach((r) => { if (!hat(r.rolle)) alt[crypto.randomUUID()] = { rolle: r.rolle, name: r.rolle === "Bauherrschaft" ? b.bauherr : r.rolle === "Fachbauleitung Schadstoffe" ? b.fachbauleitung : undefined }; });
+    return alt;
+  });
+  const [fehler, setFehler] = useState("");
+  const setze = (id: string, feld: keyof Kontakt, v: string) => setK((a) => ({ ...a, [id]: { ...a[id], [feld]: v } }));
+  const reihenfolge = (x: Kontakt) => { const i = SCHNITTSTELLEN.findIndex((r) => r.rolle === x.rolle); return i < 0 ? 99 : i; };
+  const liste = Object.entries(k).sort(([, x], [, y]) => reihenfolge(x) - reihenfolge(y));
+  const ausgefuellt = (x: Kontakt) => Boolean((x.name?.trim() || x.firma?.trim()) && x.telefon?.trim());
+  const fehlen = SCHNITTSTELLEN.filter((r) => r.pflicht && !Object.values(k).some((x) => x.rolle === r.rolle && ausgefuellt(x))).map((r) => r.rolle);
+
+  function speichern() {
+    setFehler("");
+    const sauber = Object.fromEntries(Object.entries(k).filter(([, x]) => x.name?.trim() || x.firma?.trim() || x.telefon?.trim() || x.email?.trim())
+      .map(([id, x]) => [id, Object.fromEntries(Object.entries(x).filter(([, v]) => typeof v === "string" && v.trim()).map(([f, v]) => [f, (v as string).trim()])) as Kontakt]));
+    baustelleAendern(b.id, `Schnittstellen gespeichert (${Object.keys(sauber).length} Kontakte)${fehlen.length ? ` – noch offen: ${fehlen.join(", ")}` : ""}`, (x) => {
+      x.kontakte = sauber;
+      if (!fehlen.length) x.schritte.schnittstellen = { ...x.schritte.schnittstellen, erledigt: { name, zeit: Date.now() } };
+    });
+    if (fehlen.length) setFehler(`Gespeichert. Für den Abschluss fehlen noch Name und Telefon: ${fehlen.join(", ")}.`); else ctx.zurueck();
+  }
+
+  return (
+    <div className="stack">
+      {d?.erledigt && <p className="okt">Bestätigt von {d.erledigt.name}, {datumText(tagVon(d.erledigt.zeit))} {uhrzeit(d.erledigt.zeit)}</p>}
+      {liste.map(([id, x]) => {
+        const vorlage = SCHNITTSTELLEN.find((r) => r.rolle === x.rolle);
+        return (
+          <section className="karte" key={id}>
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              {vorlage ? <h3 style={{ margin: 0 }}>{x.rolle}{vorlage.pflicht && <span className="tag r" style={{ marginLeft: 8 }}>Pflicht</span>}</h3>
+                : <input type="text" aria-label="Rolle" value={x.rolle} onChange={(e) => setze(id, "rolle", e.target.value)} placeholder="Rolle, z. B. Maler" style={{ maxWidth: 260 }} />}
+              {!vorlage?.pflicht && <button className="btn" onClick={() => setK((a) => { const n = { ...a }; delete n[id]; return n; })}>Entfernen</button>}
+            </div>
+            {vorlage?.hilfe && <p className="mut" style={{ margin: "4px 0 0" }}>{vorlage.hilfe}</p>}
+            <div className="felder" style={{ marginTop: 10 }}>
+              <label className="feld">Firma<input type="text" value={x.firma || ""} onChange={(e) => setze(id, "firma", e.target.value)} /></label>
+              <label className="feld">Ansprechperson<input type="text" value={x.name || ""} onChange={(e) => setze(id, "name", e.target.value)} /></label>
+              <label className="feld">Telefon<input type="tel" value={x.telefon || ""} onChange={(e) => setze(id, "telefon", e.target.value)} /></label>
+              <label className="feld">E-Mail<input type="text" inputMode="email" value={x.email || ""} onChange={(e) => setze(id, "email", e.target.value)} /></label>
+            </div>
+            <label className="feld" style={{ marginTop: 10 }}>Notiz (Erreichbarkeit, Zuständigkeit)<input type="text" value={x.notiz || ""} onChange={(e) => setze(id, "notiz", e.target.value)} /></label>
+          </section>
+        );
+      })}
+      <div className="fuss">
+        <button className="btn" onClick={() => setK((a) => ({ ...a, [crypto.randomUUID()]: { rolle: "" } }))}>+ Weitere Schnittstelle</button>
+        <button className="btn p" onClick={speichern}>{fehlen.length ? "Speichern" : "Speichern und bestätigen"}</button>
+        {fehler && <p className="warn" style={{ flex: "1 1 100%", margin: 0 }}>{fehler}</p>}
+      </div>
+    </div>
+  );
+}
+
+function Notfallkonzept({ ctx }: { ctx: Ctx }) {
+  const { b, name } = ctx, d = b.schritte.notfallkonzept;
+  const [w, setW] = useState<Record<string, string>>(() => ({ ...Object.fromEntries(NOTFALL_FELDER.filter((f) => f.vorgabe).map((f) => [f.k, f.vorgabe!])), ...b.notfallkonzept }));
+  const [fehler, setFehler] = useState("");
+  const fehlen = NOTFALL_FELDER.filter((f) => f.pflicht && !w[f.k]?.trim()).map((f) => f.label);
+  function speichern() {
+    const sauber = Object.fromEntries(Object.entries(w).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim()]));
+    baustelleAendern(b.id, `Notfallkonzept gespeichert${fehlen.length ? ` – noch offen: ${fehlen.join(", ")}` : " und bestätigt"}`, (x) => {
+      x.notfallkonzept = sauber;
+      if (!fehlen.length) x.schritte.notfallkonzept = { ...x.schritte.notfallkonzept, erledigt: { name, zeit: Date.now() } };
+    });
+    if (fehlen.length) setFehler(`Gespeichert. Für den Abschluss fehlt noch: ${fehlen.join(", ")}.`); else ctx.zurueck();
+  }
+  return (
+    <div className="stack">
+      {d?.erledigt && <p className="okt">Bestätigt von {d.erledigt.name}, {datumText(tagVon(d.erledigt.zeit))} {uhrzeit(d.erledigt.zeit)}</p>}
+      <section className="karte stack">
+        {NOTFALL_FELDER.map((f) => (
+          <label className="feld" key={f.k}>{f.label}{f.pflicht ? " *" : ""}
+            {f.lang ? <textarea value={w[f.k] || ""} onChange={(e) => setW((a) => ({ ...a, [f.k]: e.target.value }))} style={f.k === "ablauf" ? { minHeight: 150 } : undefined} />
+              : <input type="text" value={w[f.k] || ""} onChange={(e) => setW((a) => ({ ...a, [f.k]: e.target.value }))} />}
+          </label>
+        ))}
+      </section>
+      <section className="karte">
+        <h3 style={{ marginTop: 0 }}>Rettungsplan / Fluchtwegplan</h3>
+        <p className="mut">Optional: Plan mit eingezeichneten Fluchtwegen, Sammelplatz und Standort Erste Hilfe.</p>
+        <div className="row"><DateiListe dateien={d?.dateien} /><DateiFeld baustelleId={b.id} label="PDF oder Foto" onNeu={(r) => baustelleAendern(b.id, `Notfallkonzept: ${r.name} abgelegt`, (x) => { x.schritte.notfallkonzept = { ...x.schritte.notfallkonzept, dateien: [...(x.schritte.notfallkonzept?.dateien || []), r] }; })} /></div>
+      </section>
+      <div className="fuss">
+        <span className="mut" style={{ flex: "1 1 auto" }}>Notrufnummern 144, 118, 117 und 1414 sind automatisch enthalten.</span>
+        <button className="btn p" onClick={speichern}>{fehlen.length ? "Speichern" : "Speichern und bestätigen"}</button>
+        {fehler && <p className="warn" style={{ flex: "1 1 100%", margin: 0 }}>{fehler}</p>}
+      </div>
+    </div>
   );
 }
 

@@ -39,7 +39,10 @@ function freigegeben() {
     if (s.art === 'luftbilanz') b.schritte[s.id] = { erledigt: sig, werte: { volumen: 100, leistung: 1000, anzahl: 1 } };
     if (s.art === 'suva') b.schritte[s.id] = { erledigt: sig, werte: { datum: heute } };
     if (s.art === 'bestaetigung') b.schritte[s.id] = { erledigt: sig };
+    if (s.art === 'schnittstellen' || s.art === 'notfallkonzept') b.schritte[s.id] = { erledigt: sig };
   }
+  b.kontakte = Object.fromEntries(A.SCHNITTSTELLEN.filter((r) => r.pflicht).map((r, i) => [`k${i}`, { rolle: r.rolle, name: 'X', telefon: '044 000 00 00' }]));
+  b.notfallkonzept = Object.fromEntries(A.NOTFALL_FELDER.map((f) => [f.k, 'x']));
   for (const m of ['va', 'sa']) b.instruktionen[m] = { checkliste: voll('AS5'), mitarbeiterUnterschrift: sig };
   return b;
 }
@@ -217,4 +220,20 @@ test('Erwartete Antworten: «Nein» kann korrekt sein, Abklärungsfragen lassen 
   assert.equal(s.vollstaendig, true);
   assert.equal(s.nein.length, 0);
   assert.equal(A.checklisteOk({ a, unterschrift: sig }, 'AS8'), true);
+});
+
+test('Projektakte: Schnittstellen und Notfallkonzept brauchen die Pflichtangaben', () => {
+  const b = A.neueBaustelle('b2', { nr: '2', name: 'T', adresse: '', ort: '', start: heute, art: '' }, T0);
+  const sn = A.schrittById('schnittstellen'), nf = A.schrittById('notfallkonzept');
+  b.schritte.schnittstellen = { erledigt: sig };
+  b.kontakte = { a: { rolle: 'Bauherrschaft', name: 'Muster AG', telefon: '044' } };
+  assert.deepEqual(A.schnittstellenFehlen(b), ['Fachbauleitung Schadstoffe', 'Elektriker']);
+  assert.equal(A.schrittErledigt(b, stamm, sn, heute), false);
+  b.kontakte.b = { rolle: 'Fachbauleitung Schadstoffe', firma: 'FBL GmbH', telefon: '1' };
+  b.kontakte.c = { rolle: 'Elektriker', name: 'Elektro Huber', telefon: '2' };
+  assert.equal(A.schrittErledigt(b, stamm, sn, heute), true);
+  b.schritte.notfallkonzept = { erledigt: sig };
+  b.notfallkonzept = { spital: 'KSA Aarau' };
+  assert.equal(A.schrittErledigt(b, stamm, nf, heute), false);
+  assert.ok(A.notfallkonzeptFehlt(b).includes('Sammelplatz'));
 });

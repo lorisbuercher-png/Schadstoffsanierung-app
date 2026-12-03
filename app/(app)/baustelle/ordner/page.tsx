@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  dauerText, datumText, instruktionsCode, maskenzeit, NOTFALL, register, tagVon, teamIds, uhrzeit, type LuftbilanzWerte,
+  dauerText, datumText, instruktionsCode, maskenzeit, NOTFALL, NOTFALL_FELDER, register, tagVon, teamIds, uhrzeit, type LuftbilanzWerte,
 } from "../../../lib/v2/ablauf";
 import { useDaten } from "../../../lib/v2/store";
 import { suvaAudit } from "../../../lib/v2/suva";
@@ -72,6 +72,14 @@ function OrdnerPageInhalt() {
         <p><b>Zonenfreimessung:</b> {b.schritte.freimessung?.werte ? `${b.schritte.freimessung.werte.resultat} LAF/m³ – ${b.schritte.freimessung.werte.konform ? "konform" : "nicht konform"}` : "–"}</p>{datei("freimessung")}</>)}
       {sec(10, <Druckprotokoll b={b} />)}
       {sec(11, <>
+        <h3>Notfallkonzept</h3>
+        {b.notfallkonzept ? <table className="tab"><tbody>{NOTFALL_FELDER.filter((f) => b.notfallkonzept?.[f.k]).map((f) => <tr key={f.k}><th style={{ width: "32%" }}>{f.label}</th><td style={{ whiteSpace: "pre-line" }}>{b.notfallkonzept![f.k]}</td></tr>)}</tbody></table> : <p className="warn">Kein Notfallkonzept erfasst.</p>}
+        <Bestaetigt b={b} id="notfallkonzept" titel="Notfallkonzept" />
+        <h3>Schnittstellen und Kontakte</h3>
+        {Object.keys(b.kontakte || {}).length ? <table className="tab"><thead><tr><th>Rolle</th><th>Firma</th><th>Ansprechperson</th><th>Telefon</th><th>E-Mail</th><th>Notiz</th></tr></thead>
+          <tbody>{Object.values(b.kontakte!).map((k, i) => <tr key={i}><td>{k.rolle}</td><td>{k.firma}</td><td>{k.name}</td><td>{k.telefon}</td><td>{k.email}</td><td>{k.notiz}</td></tr>)}</tbody></table> : <p className="warn">Keine Kontakte erfasst.</p>}
+        <Bestaetigt b={b} id="schnittstellen" titel="Schnittstellen" />
+        <h3>Warnschild</h3>
         <div style={{ border: "6px solid var(--ink)", padding: 24, textAlign: "center", maxWidth: 560 }}>
           <div style={{ fontSize: 44, fontWeight: 800, lineHeight: 1 }}>ACHTUNG ASBEST</div>
           <div style={{ fontSize: 24, fontWeight: 700, marginTop: 8 }}>Zutritt verboten</div>

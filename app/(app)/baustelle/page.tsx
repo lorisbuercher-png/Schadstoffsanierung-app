@@ -40,10 +40,43 @@ function BaustellePageInhalt() {
         <div className="stack">
           <Maengel b={b} name={benutzer!.name} />
           <Ordner b={b} stamm={stamm} heute={heute} />
-          <section className="karte"><h2>Notfall</h2><div className="sos" style={{ marginTop: 10 }}>{NOTFALL.map((x) => <div key={x.nr}><b>{x.nr}</b><small>{x.name}</small></div>)}</div></section>
+          <NotfallKarte b={b} />
+          <KontakteKarte b={b} />
         </div>
       </div>
     </main>
+  );
+}
+
+function NotfallKarte({ b }: { b: Baustelle }) {
+  const n = b.notfallkonzept || {};
+  return (
+    <section className="karte">
+      <div className="row" style={{ justifyContent: "space-between" }}><h2>Notfall</h2><Link className="lnk" href={`/baustelle/schritt?id=${b.id}&s=notfallkonzept`}>{b.notfallkonzept ? "Notfallkonzept" : "Notfallkonzept erfassen"}</Link></div>
+      <div className="sos" style={{ marginTop: 10 }}>{NOTFALL.map((x) => <a key={x.nr} href={`tel:${x.nr}`} style={{ color: "inherit", textDecoration: "none" }}><b>{x.nr}</b><small>{x.name}</small></a>)}</div>
+      {(n.spital || n.sammelplatz || n.ersthelfer) && <table className="tab" style={{ marginTop: 12 }}><tbody>
+        {n.spital && <tr><th>Spital</th><td>{n.spital}{n.spitalAdresse ? ` · ${n.spitalAdresse}` : ""}</td></tr>}
+        {n.sammelplatz && <tr><th>Sammelplatz</th><td>{n.sammelplatz}</td></tr>}
+        {n.ersthelfer && <tr><th>Ersthelfer</th><td>{n.ersthelfer}</td></tr>}
+        {n.standorte && <tr><th>Erste Hilfe</th><td>{n.standorte}</td></tr>}
+      </tbody></table>}
+    </section>
+  );
+}
+
+function KontakteKarte({ b }: { b: Baustelle }) {
+  const k = Object.values(b.kontakte || {});
+  return (
+    <section className="karte">
+      <div className="row" style={{ justifyContent: "space-between" }}><h2>Kontakte</h2><Link className="lnk" href={`/baustelle/schritt?id=${b.id}&s=schnittstellen`}>{k.length ? "Bearbeiten" : "Erfassen"}</Link></div>
+      {!k.length && <p className="mut">Noch keine Schnittstellen erfasst.</p>}
+      {k.map((x, i) => (
+        <div className="zeile" key={i} style={{ gridTemplateColumns: "minmax(0, 1fr) auto" }}>
+          <div><b>{x.rolle}</b><small>{[x.firma, x.name].filter(Boolean).join(" · ")}{x.notiz ? ` – ${x.notiz}` : ""}</small></div>
+          {x.telefon && <a className="btn" href={`tel:${x.telefon.replace(/\s/g, "")}`}>{x.telefon}</a>}
+        </div>
+      ))}
+    </section>
   );
 }
 
