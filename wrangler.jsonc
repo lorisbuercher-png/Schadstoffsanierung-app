@@ -3,6 +3,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "bb-baustellenordner",
   "main": "worker/index.ts",
+  // Eigene Adresse (Zone bb-schadstoffsanierung.ch in Cloudflare); workers.dev bleibt als Reserve aktiv
+  "routes": [{ "pattern": "app.bb-schadstoffsanierung.ch", "custom_domain": true }],
+  "workers_dev": true,
   "compatibility_date": "2026-12-03",
   "assets": {
     "directory": "./out",

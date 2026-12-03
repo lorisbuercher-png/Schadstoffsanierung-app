@@ -51,3 +51,10 @@ npm run cf:dev         # http://localhost:8787
 ```
 
 `ENTWICKLUNG=1` gehört nur in `.dev.vars` (nicht eingecheckt) und niemals in `wrangler.jsonc`.
+
+## Eigene Adresse: app.bb-schadstoffsanierung.ch
+
+- Die Domain bb-schadstoffsanierung.ch ist als Zone in Cloudflare eingetragen (Free-Plan). Alle DNS-Einträge (Website Hostpoint, E-Mail Microsoft 365, Teams) sind **DNS only** übernommen, die SRV-Einträge `_sip._tls` und `_sipfederationtls._tcp` wurden ergänzt.
+- Nameserver bei Hostpoint: `adel.ns.cloudflare.com` und `cullen.ns.cloudflare.com` (vorher ns/ns2/ns3.hostpoint.ch). Vor der Umstellung DNSSEC bei Hostpoint ausschalten.
+- Die App hängt als Custom Domain am Worker (`routes` in `wrangler.jsonc`). Cloudflare Access schützt den Worker selbst, also auch die neue Adresse (gleiche AUD).
+- workers.dev bleibt als Reserve-Adresse aktiv.
