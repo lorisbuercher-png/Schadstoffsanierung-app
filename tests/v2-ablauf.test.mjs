@@ -200,3 +200,21 @@ test('Suva-Audit zählt einen laufenden Einsatz nur bis jetzt', () => {
   b.zutritte = { a: { mitarbeiter: 'sa', typ: 'ein', zeit: min(10), name: 'x' } };
   assert.equal(suvaAudit(b, stamm, heute, min(70)).find((x) => x.nr === 47).stand, 'ok');
 });
+
+test('Erwartete Antworten: «Nein» kann korrekt sein, Abklärungsfragen lassen beides zu', () => {
+  // AS8 B2 «Gibt es Bauteile, die nicht untersucht werden konnten?» → Nein ist gut, Ja weicht ab
+  assert.equal(A.abweichend('AS8', '1.1', 'nein'), false);
+  assert.equal(A.abweichend('AS8', '1.1', 'ja'), true);
+  // AS1 A6 «Braucht es Nachuntersuchungen?» → beides korrekt
+  assert.equal(A.abweichend('AS1', '0.5', 'nein'), false);
+  assert.equal(A.abweichend('AS1', '0.5', 'ja'), false);
+  // Standardfrage: Nein weicht ab, N/A nie
+  assert.equal(A.abweichend('AS2', '0.0', 'nein'), true);
+  assert.equal(A.abweichend('AS2', '0.0', 'na'), false);
+  // Vollständig: alle Fragen mit der erwarteten Antwort bzw. Nein bei Abklärungsfragen
+  const a = Object.fromEntries(A.fragen('AS8').map((f) => [f.key, A.erwartet('AS8', f.key) === 'nein' ? 'nein' : 'ja']));
+  const s = A.checklisteStand({ a }, 'AS8');
+  assert.equal(s.vollstaendig, true);
+  assert.equal(s.nein.length, 0);
+  assert.equal(A.checklisteOk({ a, unterschrift: sig }, 'AS8'), true);
+});

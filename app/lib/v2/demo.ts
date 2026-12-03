@@ -1,5 +1,5 @@
 /* Beispieldaten für den Demo-Betrieb (ohne Supabase). Werden nie in die Cloud übertragen. */
-import { fragen, neueBaustelle, tagVon } from "./ablauf";
+import { erwartet, fragen, neueBaustelle, tagVon } from "./ablauf";
 import type { ChecklistenCode } from "./checklisten";
 import type { Baustelle, Checkliste, Stammdaten } from "./typen";
 
@@ -7,7 +7,7 @@ export function demoDaten(jetzt: number): { stamm: Stammdaten; baustellen: Baust
   const tag = (o: number) => { const d = new Date(jetzt); d.setDate(d.getDate() + o); return tagVon(d.getTime()); };
   const vor = (min: number) => jetzt - min * 60000;
   const sig = (name: string, t: number) => ({ name, zeit: t });
-  const voll = (code: ChecklistenCode, name = "Marko Ilić", t = vor(60 * 24 * 6)): Checkliste => ({ a: Object.fromEntries(fragen(code).map((f) => [f.key, "ja"])), unterschrift: sig(name, t) });
+  const voll = (code: ChecklistenCode, name = "Marko Ilić", t = vor(60 * 24 * 6)): Checkliste => ({ a: Object.fromEntries(fragen(code).map((f) => [f.key, erwartet(code, f.key) === "nein" ? "nein" : "ja"])), unterschrift: sig(name, t) });
   const pdf = (name: string) => ({ dateien: [{ id: crypto.randomUUID(), name, typ: "application/pdf", groesse: 0, pfad: "demo" }] });
 
   const stamm: Stammdaten = {

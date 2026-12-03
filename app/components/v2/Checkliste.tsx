@@ -1,6 +1,6 @@
 "use client";
 import { Fragment, useRef, useState } from "react";
-import { checklisteStand, datumText, fragen, tagVon, uhrzeit } from "../../lib/v2/ablauf";
+import { abweichend, checklisteStand, datumText, erwartet, fragen, tagVon, uhrzeit } from "../../lib/v2/ablauf";
 import { CHECKLISTEN, type ChecklistenCode } from "../../lib/v2/checklisten";
 import { dateiSpeichern } from "../../lib/v2/dateien";
 import type { Antwort, Checkliste } from "../../lib/v2/typen";
@@ -28,7 +28,7 @@ export default function ChecklisteEditor({ code, wert, baustelleId, standardName
   async function unterschreiben() {
     setFehler("");
     if (!stand.vollstaendig) return setFehler(`Noch ${stand.total - stand.beantwortet} Fragen offen.`);
-    if (vorlage.strikt && stand.nein.some((f) => !cl.bem?.[f.key]?.trim())) return setFehler("Bei jedem «Nein» beschreiben, was nicht in Ordnung ist.");
+    if (vorlage.strikt && stand.nein.some((f) => !cl.bem?.[f.key]?.trim())) return setFehler("Bei jeder roten Antwort beschreiben, was nicht in Ordnung ist.");
     if (!name.trim()) return setFehler("Name eintragen.");
     if (zeichnen && pad.current?.leer()) return setFehler("Bitte unterschreiben.");
     let bild;
@@ -40,8 +40,8 @@ export default function ChecklisteEditor({ code, wert, baustelleId, standardName
     <div>
       <p className="sub">
         {stand.vollstaendig ? <span className="okt">✓ Vollständig beantwortet</span> : `${stand.beantwortet} von ${stand.total} beantwortet`}
-        {stand.nein.length ? ` · ${stand.nein.length} × Nein` : ""}
-        {vorlage.strikt ? " · Ein Nein erzeugt einen Mangel" : " · «Nein» ist hier eine gültige Antwort, kein Mangel"}
+        {stand.nein.length ? ` · ${stand.nein.length} × abweichend` : ""}
+        {vorlage.strikt ? " · Eine rote Antwort erzeugt einen Mangel" : " · Abklärung: orange heisst «bitte festhalten», kein Mangel"}
       </p>
       {wert?.unterschrift && !bearbeiten && (
         <div className="karte grau row" style={{ justifyContent: "space-between" }}>
@@ -52,19 +52,21 @@ export default function ChecklisteEditor({ code, wert, baustelleId, standardName
       {fragen(code).map((f, i, alle) => {
         const kopf = i === 0 || f.abschnitt !== alle[i - 1].abschnitt ? <div className="sec">{f.abschnitt}</div> : null;
         const v = cl.a[f.key];
+        const ab = abweichend(code, f.key, v);
+        const farbe = (o: Antwort) => (v !== o ? "" : o === "na" ? "na" : abweichend(code, f.key, o) ? (vorlage.strikt ? "schlecht" : "hinweis") : "gut");
         return (
           <Fragment key={f.key}>
             {kopf}
             <div className="frage">
               <div className="frage-k">
                 <span><i>{f.nr}</i>{f.text}</span>
-                <div className={`yn${vorlage.strikt ? "" : " neutral"}`} role="group" aria-label={f.nr}>
-                  {OPTIONEN.map((o, i) => <button key={o} type="button" disabled={!bearbeiten} className={v === o ? o : ""} aria-pressed={v === o} onClick={() => setze((c) => { c.a[f.key] = o; })}>{labels[i]}</button>)}
+                <div className="yn" role="group" aria-label={f.nr}>
+                  {OPTIONEN.map((o, i) => <button key={o} type="button" disabled={!bearbeiten} className={farbe(o)} aria-pressed={v === o} onClick={() => setze((c) => { c.a[f.key] = o; })}>{labels[i]}</button>)}
                 </div>
               </div>
-              {(v === "nein" || cl.bem?.[f.key]) && (
-                <div className="frage-d" style={v === "nein" && vorlage.strikt ? undefined : { background: "var(--pan)" }}>
-                  <input type="text" aria-label={`Bemerkung ${f.nr}`} placeholder={v === "nein" && vorlage.strikt ? "Was ist nicht in Ordnung? Massnahme?" : "Bemerkung (optional)"} value={cl.bem?.[f.key] || ""} disabled={!bearbeiten} onChange={(e) => setze((c) => { c.bem = { ...c.bem, [f.key]: e.target.value }; })} />
+              {(ab || cl.bem?.[f.key]) && (
+                <div className="frage-d" style={ab && vorlage.strikt ? undefined : { background: ab ? "rgba(255, 149, 0, .12)" : "var(--pan)" }}>
+                  <input type="text" aria-label={`Bemerkung ${f.nr}`} placeholder={ab && vorlage.strikt ? "Was ist nicht in Ordnung? Massnahme?" : ab ? "Was genau? Wie wird vorgegangen? (optional)" : "Bemerkung (optional)"} value={cl.bem?.[f.key] || ""} disabled={!bearbeiten} onChange={(e) => setze((c) => { c.bem = { ...c.bem, [f.key]: e.target.value }; })} />
                   <div className="row">
                     <DateiListe dateien={cl.fotos?.[f.key]} />
                     {bearbeiten && <DateiFeld baustelleId={baustelleId} kamera label="Foto" accept="image/*" onNeu={(r) => setze((c) => { c.fotos = { ...c.fotos, [f.key]: [...(c.fotos?.[f.key] || []), r] }; })} />}
@@ -79,7 +81,8 @@ export default function ChecklisteEditor({ code, wert, baustelleId, standardName
         <div className="fuss">
           {zeichnen && <div style={{ flex: "1 1 100%" }}><Unterschrift ref={pad} /></div>}
           <label className="feld">{nameLabel}<input type="text" value={name} onChange={(e) => setName(e.target.value)} /></label>
-          <button className="btn" onClick={() => setze((c) => fragen(code).forEach((f) => { if (!c.a[f.key]) c.a[f.key] = "ja"; }))}>Offene mit Ja</button>
+          <button className="btn" title="Füllt offene Fragen mit der erwarteten Antwort. Fragen, bei denen Ja und Nein möglich sind, bleiben offen."
+            onClick={() => setze((c) => fragen(code).forEach((f) => { const e = erwartet(code, f.key); if (!c.a[f.key] && e !== "frei") c.a[f.key] = e; }))}>Offene mit Standard</button>
           <button className="btn p" onClick={() => void unterschreiben()}>Unterschreiben</button>
           {fehler && <p className="warn" style={{ flex: "1 1 100%", margin: 0 }}>{fehler}</p>}
         </div>
@@ -102,7 +105,7 @@ export function ChecklisteAnzeige({ code, cl, titel }: { code: ChecklistenCode; 
             {fragen(code).map((f) => (
               <tr key={f.key}>
                 <td>{f.nr}</td><td>{f.text}</td>
-                <td><span className={`tag ${cl.a[f.key] === "nein" ? (CHECKLISTEN[code].strikt ? "r" : "g") : cl.a[f.key] === "ja" ? "ok" : "g"}`}>{cl.a[f.key] ? t[cl.a[f.key]] : "offen"}</span></td>
+                <td><span className={`tag ${!cl.a[f.key] || cl.a[f.key] === "na" ? "g" : abweichend(code, f.key, cl.a[f.key]) ? (CHECKLISTEN[code].strikt ? "r" : "y") : "ok"}`}>{cl.a[f.key] ? t[cl.a[f.key]] : "offen"}</span></td>
                 <td>{cl.bem?.[f.key]}{cl.fotos?.[f.key] && <DateiListe dateien={cl.fotos[f.key]} />}</td>
               </tr>
             ))}

@@ -3,6 +3,33 @@
 export type ChecklistenCode = "AS1" | "AS8" | "AS6" | "AS4" | "AS2" | "AS5" | "AS7" | "TC" | "PSA" | "AS10" | "AS3" | "RB" | "DOK";
 export type ChecklistenVorlage = { name: string; strikt: boolean; abschnitte: { titel: string; fragen: string[] }[] };
 
+/** Erwartete Antwort pro Frage (Schlüssel "Abschnitt.Frage"). Standard ist «Ja».
+ *  "nein": «Nein» ist die gute Antwort (z. B. «Gibt es Bauteile, die nicht untersucht werden konnten?»).
+ *  "frei": Ja und Nein sind beide korrekt, die Frage klärt nur etwas ab (z. B. «Braucht es Nachuntersuchungen?»). */
+export const ERWARTET: Partial<Record<ChecklistenCode, Record<string, "nein" | "frei">>> = {
+  AS1: {
+    "0.3": "frei",  // Verputz: in welcher Schicht ist der Asbest?
+    "0.4": "frei",  // Werden Plättli mit Grundputz saniert?
+    "0.5": "frei",  // Braucht es Nachuntersuchungen?
+    "1.4": "frei",  // Braucht es ein Gerüst?
+    "1.7": "frei",  // Demontierte Teile entsorgen oder wiederverwenden?
+    "1.8": "frei",  // Boden um die Zone abdecken?
+    "1.9": "nein",  // Mögliche Folgeschäden?
+    "1.10": "frei", // Finden andere Arbeiten statt?
+    "1.15": "frei", // Notstromaggregat notwendig?
+  },
+  AS8: {
+    "1.0": "nein",  // Räume, die nicht untersucht werden konnten?
+    "1.1": "nein",  // Bauteile, die nicht untersucht werden konnten?
+  },
+  AS6: {
+    "0.6": "frei",  // Braucht es Bewilligungen oder Meldungen?
+    "1.1": "frei",  // Muss beim Aufbau bereits PSA getragen werden?
+    "1.7": "frei",  // Eigene Absauganlage bei Notausgängen notwendig?
+    "3.5": "frei",  // Materialschleuse mit Dusche, falls erforderlich?
+  },
+};
+
 export const CHECKLISTEN: Record<ChecklistenCode, ChecklistenVorlage> = {
   "AS1": {
     "name": "Checkliste Auftrag Sanierung",

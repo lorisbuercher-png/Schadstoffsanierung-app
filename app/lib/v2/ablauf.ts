@@ -1,5 +1,5 @@
-import { CHECKLISTEN, type ChecklistenCode } from "./checklisten";
-import type { Baustelle, Checkliste, Mangel, Stammdaten } from "./typen";
+import { CHECKLISTEN, ERWARTET, type ChecklistenCode } from "./checklisten";
+import type { Antwort, Baustelle, Checkliste, Mangel, Stammdaten } from "./typen";
 
 /* ---------- Datum ---------- */
 const zwei = (n: number) => String(n).padStart(2, "0");
@@ -33,10 +33,16 @@ export function fragen(code: ChecklistenCode): Frage[] {
     a.fragen.map((text, fi) => { const p = a.titel.split(" ")[0].replace("/", ""); return { key: `${ai}.${fi}`, nr: `${p.length <= 2 ? p : ""}${fi + 1}`, text, abschnitt: a.titel }; }),
   );
 }
+export const erwartet = (code: ChecklistenCode, key: string) => ERWARTET[code]?.[key] ?? "ja";
+/** Weicht die Antwort von der erwarteten ab? N/A und offene Fragen weichen nie ab. */
+export function abweichend(code: ChecklistenCode, key: string, antwort?: Antwort) {
+  const e = erwartet(code, key);
+  return (antwort === "nein" && e === "ja") || (antwort === "ja" && e === "nein");
+}
 export function checklisteStand(cl: Checkliste | undefined, code: ChecklistenCode) {
   const f = fragen(code), a = cl?.a || {};
   const beantwortet = f.filter((x) => a[x.key]).length;
-  const nein = f.filter((x) => a[x.key] === "nein");
+  const nein = f.filter((x) => abweichend(code, x.key, a[x.key]));
   return { beantwortet, total: f.length, nein, vollstaendig: beantwortet === f.length };
 }
 /** Vollständig beantwortet, unterschrieben und – bei strikten Listen – ohne Nein */
@@ -50,7 +56,7 @@ export function maengelAusCheckliste(cl: Checkliste, code: ChecklistenCode, name
   if (!CHECKLISTEN[code].strikt) return [];
   const kritisch = ["AS2", "TC", "PSA", "AS4"].includes(code);
   return fragen(code)
-    .filter((f) => cl.a[f.key] === "nein" && !cl.mk?.[f.key])
+    .filter((f) => abweichend(code, f.key, cl.a[f.key]) && !cl.mk?.[f.key])
     .map((f) => ({
       key: f.key,
       mangel: {

@@ -1,6 +1,6 @@
 /* Suva-Audit: Jeder Prüfpunkt der Suva-Baustellenkontrolle wird mit dem Nachweis aus der App verknüpft.
    Die Punkte stammen aus der bisherigen SUVA-Checkliste der App (53 Punkte). */
-import { aktuellePhase, ausbildungGueltig, checklisteOk, datumText, fragen, geraeteProbleme, GRENZEN, instruiert, luftwechsel, maskenzeit, schrittById, schrittErledigt, tagVon, teamIds, uhrzeit } from "./ablauf";
+import { abweichend, aktuellePhase, ausbildungGueltig, checklisteOk, datumText, fragen, geraeteProbleme, GRENZEN, instruiert, luftwechsel, maskenzeit, schrittById, schrittErledigt, tagVon, teamIds, uhrzeit } from "./ablauf";
 import type { ChecklistenCode } from "./checklisten";
 import type { Baustelle, Checkliste, Stammdaten } from "./typen";
 
@@ -17,9 +17,9 @@ const cl = (code: ChecklistenCode, nrs: string[], schritt = code as string) => (
   const liste = c.b.checklisten[code];
   if (!liste?.unterschrift) return c.phase <= phaseVon(schritt) ? { stand: "spaeter", nachweis: `Wird mit ${code} erfasst` } : { stand: "fehlt", nachweis: `${code} nicht unterschrieben` };
   const f = fragen(code).filter((x) => nrs.includes(x.nr));
-  const schlecht = f.filter((x) => liste.a[x.key] === "nein" || !liste.a[x.key]);
+  const schlecht = f.filter((x) => abweichend(code, x.key, liste.a[x.key]) || !liste.a[x.key]);
   return schlecht.length
-    ? { stand: "fehlt", nachweis: `${code} ${schlecht.map((x) => x.nr).join(", ")}: Nein oder offen` }
+    ? { stand: "fehlt", nachweis: `${code} ${schlecht.map((x) => x.nr).join(", ")}: abweichend oder offen` }
     : { stand: "ok", nachweis: `${code} ${nrs.join(", ")} bestätigt – ${sig(liste)}` };
 };
 const schritt = (id: string, text: (c: Ctx) => string) => (c: Ctx): AuditErgebnis =>
