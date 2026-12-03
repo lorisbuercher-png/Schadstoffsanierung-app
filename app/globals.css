@@ -270,3 +270,4 @@ label.feld { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: 
 .mappe-eintrag.fehlt span { color: var(--mut); } .mappe-eintrag.fehlt b { color: var(--mut); font-weight: 500; }
 .notiz-buero { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 204, 0, .18); }
 .massstab-zeile { margin-top: 10px; gap: 8px; align-items: center; padding-top: 10px; border-top: .5px solid var(--line); }
+.plan-paar { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
